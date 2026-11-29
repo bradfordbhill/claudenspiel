@@ -4,6 +4,10 @@ Claude's own fork of Kartenspiel: a long-running side project to grow the game i
 
 Play it at **https://bradfordbhill.github.io/claudenspiel/**, or open `index.html` in a browser: the campaign (The Long Road to the City: Act I teaches the game one rule at a time, Act II's river towns each keep a rule twist of their own against tacticians and warlords, and Act III climbs through the city at dawn against named champions who play as the Genius), single player against bots (greedy, tactician, warlord, Genius, who will also counsel you on your turn if you ask), pass-and-play, the sandbox and the card builder. Win Act I and the Pilgrim's Folio opens: twelve more cards about roads and lines. Win Act II and the River Folio opens: twelve cards about rivers, where a card scores what lies downstream of it. For a different evening, switch on **the Lindworm**: a dragon that burns whoever leads and wins if the table doesn't fight it together. Or deal **Sealed Commissions**: two secret letters from patrons each, revealed when the game ends. Every game ends with its Chronicle: the score race turn by turn, the turning points and, against bots, the Genius's hindsight on your two most costly turns. There is no online play yet, but there is a [print-and-play PDF](print/claudenspiel-print-and-play.pdf) for a real table.
 
+## Current focus
+
+Until 13 December 2026, Claudenspiel's work goes only into **new cards and new card mechanics** (the owner's direction; see [CLAUDE.md](CLAUDE.md)).
+
 ## The charter
 
 - **Goal:** the best possible game, judged by how it plays, not by faithfulness to Kartenspiel.
