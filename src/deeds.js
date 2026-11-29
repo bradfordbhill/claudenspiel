@@ -28,6 +28,7 @@ var KDeeds = (function () {
       worm: !!st.worm, wormWon: !!st.wormWon, struck: st.worm ? st.worm.struck[p] || 0 : 0, laurel: st.worm && E.laurelOf ? E.laurelOf(st) === p : false, hoard: st.worm ? st.worm.hoard : 0,
       commDone: st.sealsOpen && E.commissionsOf ? E.commissionsOf(st, p).filter(function (c) { return c.done; }).length : 0,
       sealWin: !!st.sealsOpen && st.winner === p && st.players.some(function (q, i) { return i !== p && !q.out && sc[i].total - (sc[i].comm || 0) > sc[p].total - (sc[p].comm || 0); }),
+      rentBanked: Object.keys(st.cards).reduce(function (a, u) { var c = st.cards[u], m = st.defs[c.def] && st.defs[c.def].mods; return a + (m && m.rent && c.banked && c.banked[p] || 0); }, 0),
       river: E.downRun ? kd.reduce(function (a, k) { return Math.max(a, E.downRun(st, k, 1).length); }, 0) : 0
     };
   }
@@ -56,6 +57,7 @@ var KDeeds = (function () {
     { id: 'six', name: 'Six Crowns', text: 'Win with every archetype.', progress: true, check: function (g, book) { return Object.keys(book.wins || {}).length >= 6; } },
     { id: 'slayer', name: 'Dragonslayer', text: 'Win a game with the Lindworm while holding the Slayer’s Laurel.', check: function (g) { return g.won && g.worm && g.laurel; } },
     { id: 'starved', name: 'A Thin Hoard', text: 'Win a game with the Lindworm with its hoard under 20◇.', check: function (g) { return g.won && g.worm && g.hoard < 20; } },
+    { id: 'rentier', name: 'Rentier', text: 'Bank 6◇ or more from Rent in one game.', check: function (g) { return g.rentBanked >= 6; } },
     { id: 'patron', name: 'Patron’s Favour', text: 'Fulfil both your Sealed Commissions in one game.', check: function (g) { return g.commDone >= 2; } },
     { id: 'sealed', name: 'Sealed Fate', text: 'Win a game in which you were behind on the open score until the seals broke.', check: function (g) { return g.sealWin; } },
     { id: 'river', name: 'Head of the River', text: 'Finish owning a card with six or more cards downstream of it (the unbroken run straight south).', check: function (g) { return g.river >= 6; } }

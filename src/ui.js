@@ -1392,7 +1392,9 @@
   // The River Folio: open once Act II is won; then on by default too.
   function riverOpen() { return !!(CC && CC.actDone(campBook(), 2)); }
   function riverOn() { return riverOpen() && setup.river !== false; }
-  function folioDefs(lib, o) { return D.withFolios(lib, { folio: o.folio, river: o.river }); }
+  function cityOpen() { return !!(CC && CC.actDone(campBook(), 3)); }
+  function cityOn() { return cityOpen() && setup.city !== false; }
+  function folioDefs(lib, o) { return D.withFolios(lib, { folio: o.folio, river: o.river, city: o.city }); }
   function contestOn() { return setup.contest != null ? !!setup.contest : (+setup.n || 2) <= 4; }
   function ensureSetup() {
     var A = archetypes().map(function (c) { return c.archetype; });
@@ -1443,6 +1445,8 @@
         : '<label class="muted"><i class="folio-mark" style="filter:grayscale(1)"></i> The Pilgrim’s Folio 🔒</label><span class="small muted">Twelve new cards. Win every stop of Act I of the campaign to open it.</span>') +
       (riverOpen() ? '<label><i class="river-mark"></i> The River Folio</label><label><input type="checkbox" data-set="river"' + (riverOn() ? ' checked' : '') + '> Shuffle in twelve cards from the river towns (' + D.RIVER.reduce(function (a, c) { return a + c.copies; }, 0) + ' copies): downstream and upstream, a mill, a tollhouse, a fire ship, a ferry. See them in the Library</label>'
         : '<label class="muted"><i class="river-mark" style="filter:grayscale(1)"></i> The River Folio 🔒</label><span class="small muted">Twelve more cards. Win every town of Act II of the campaign to open it.</span>') +
+      (cityOpen() ? '<label><i class="city-mark"></i> The City Folio</label><label><input type="checkbox" data-set="city"' + (cityOn() ? ' checked' : '') + '> Shuffle in twelve cards from the city at dawn (' + D.CITY.reduce(function (a, c) { return a + c.copies; }, 0) + ' copies): Rent, guilds and a wall. See them in the Library</label>'
+        : '<label class="muted"><i class="city-mark" style="filter:grayscale(1)"></i> The City Folio 🔒</label><span class="small muted">Twelve more cards. Win every quarter of Act III to open it.</span>') +
       '</div></fieldset>';
     var dup = {}, bad = false; for (var j = 0; j < setup.n; j++) { if (dup[setup.players[j].arch]) bad = true; dup[setup.players[j].arch] = 1; }
     h += '<div class="row"><button class="btn def" data-act="start"' + (bad ? ' disabled' : '') + '>Start game</button>' + (bad ? '<span class="err">Two players picked the same archetype.</span>' : '') +
@@ -1725,7 +1729,7 @@
     var A = archetypes().map(function (c) { return c.archetype; });
     var ps = []; for (var i = 0; i < sbSetup.n; i++) ps.push({ name: 'Player ' + (i + 1), arch: sbSetup.arch[i] || A[i], color: COLORS[i] });
     var saved = lsGet('cs.sandbox');
-    var st = saved && saved.opts && saved.opts.sandbox && !app._sbReset ? saved : E.newGame(folioDefs(app.lib, { folio: folioOpen(), river: riverOpen() }), { players: ps, sandbox: true });
+    var st = saved && saved.opts && saved.opts.sandbox && !app._sbReset ? saved : E.newGame(folioDefs(app.lib, { folio: folioOpen(), river: riverOpen(), city: cityOpen() }), { players: ps, sandbox: true });
     app._sbReset = false;
     app.sandbox = newCtx(st, 'sandbox'); app.sandbox.ui.sbCard = Object.keys(st.defs)[0];
   }
@@ -1733,7 +1737,7 @@
   /* ----- library ----- */
   // Library page: filterable card table plus a preview.
   function libraryPage() {
-    var L = app.libUI, src = L.folio ? (L.folio === 'river' ? D.RIVER : D.FOLIO).map(normalizeCard) : app.lib, rows = src.filter(function (c) {
+    var L = app.libUI, src = L.folio ? (L.folio === 'river' ? D.RIVER : L.folio === 'city' ? D.CITY : D.FOLIO).map(normalizeCard) : app.lib, rows = src.filter(function (c) {
       return (!L.suit || c.suit === L.suit) && (!L.type || c.type === L.type) && (!L.q || (c.name + ' ' + c.text).toLowerCase().indexOf(L.q.toLowerCase()) >= 0);
     });
     var sorters = { suit: null, name: function (a, b) { return a.name.localeCompare(b.name); }, cost: function (a, b) { return a.cost - b.cost; }, type: function (a, b) { return a.type.localeCompare(b.type); } };
@@ -1743,9 +1747,11 @@
     h += '<div class="raised row" style="padding:4px">Search <input type="text" data-focus-key="libq" data-lib="q" value="' + esc(L.q) + '" style="width:160px">' +
       'Suit <select data-lib="suit"><option value="">All</option>' + D.SUITS.map(function (s) { return '<option' + (L.suit === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
       'Type <select data-lib="type"><option value="">All</option>' + D.TYPES.map(function (s) { return '<option' + (L.type === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
-      'Cards <select data-lib="folio"><option value="">Library</option><option value="pilgrim"' + (L.folio === 'pilgrim' ? ' selected' : '') + '>The Pilgrim’s Folio</option><option value="river"' + (L.folio === 'river' ? ' selected' : '') + '>The River Folio</option></select>' +
+      'Cards <select data-lib="folio"><option value="">Library</option><option value="pilgrim"' + (L.folio === 'pilgrim' ? ' selected' : '') + '>The Pilgrim’s Folio</option><option value="river"' + (L.folio === 'river' ? ' selected' : '') + '>The River Folio</option><option value="city"' + (L.folio === 'city' ? ' selected' : '') + '>The City Folio</option></select>' +
       '<span class="grow" style="flex:1"></span><a class="btn" href="' + (ONLINE ? 'dithry/#cards' : 'dithry.html#cards') + '" target="_blank" rel="noopener" title="Paint the cards’ faces in Dithry">Paint cards</a><button class="btn" data-act="suits">Suit wheel</button>' + (ONLINE ? '<span class="muted small">' + app.lib.length + ' cards</span>' : '<button class="btn" data-act="newCard">New card</button><button class="btn" data-act="exportLib">Export…</button><button class="btn" data-act="importLib">Import…</button><button class="btn" data-act="restoreAsk">Restore starter cards…</button>') + '</div>';
-    if (L.folio === 'river') h += '<div class="foliobanner"><i class="river-mark"></i><span class="small"><b>The River Folio</b> · twelve cards from the river towns, two a suit. Its word is <i>downstream</i>: the river runs north to south, and a card’s downstream is the unbroken run of cards straight south of it (upstream, the run north). A Ruin breaks it. ' +
+    if (L.folio === 'city') h += '<div class="foliobanner"><i class="city-mark"></i><span class="small"><b>The City Folio</b> · twelve cards from the city at dawn, two a suit. Its word is <i>Rent</i>: a rival who places a card next to a claimed Rent card pays that much ● more, and its owner banks 1◇. ' +
+      (cityOpen() ? 'Open: switch it on under Folios in New game.' : '🔒 Win every quarter of Act III of the campaign to play with these.') + ' Folio cards are fixed: the card builder can’t change them.</span></div>';
+    else if (L.folio === 'river') h += '<div class="foliobanner"><i class="river-mark"></i><span class="small"><b>The River Folio</b> · twelve cards from the river towns, two a suit. Its word is <i>downstream</i>: the river runs north to south, and a card’s downstream is the unbroken run of cards straight south of it (upstream, the run north). A Ruin breaks it. ' +
       (riverOpen() ? 'Open: switch it on under Folios in New game.' : '🔒 Win every town of Act II of the campaign to play with these.') + ' Folio cards are fixed: the card builder can’t change them.</span></div>';
     else if (L.folio) h += '<div class="foliobanner"><i class="folio-mark"></i><span class="small"><b>The Pilgrim’s Folio</b> · twelve cards from the road, two a suit. Its word is the <i>line</i>: the unbroken run of cards through a card in its row or its column. ' +
       (folioOpen() ? 'Open: switch it on under Folios in New game.' : '🔒 Win every stop of Act I of the campaign to play with these.') + ' Folio cards are fixed: the card builder can’t change them.</span></div>';
@@ -1957,6 +1963,12 @@
         '<li><i>Pilgrim’s Way</i> scores its longest line, <i>Cartographer</i> the suits of your own cards in it, <i>Hedgerow</i> the Leaf cards in both its lines. Select one on the board to see its line lit.</li>' +
         '<li><i>Wayside Inn</i> wants company: 3◇ for each player with a card next to it. <i>Watchfire</i> scores the Ruins around it, <i>Chapter House</i> the Sceptres, corners included. The <i>Ossuary Bell</i> banks its owner 1◇ whenever anyone buries a card.</li>' +
         '<li>Five Actions: <i>Feast Day</i> (everyone draws; you draw again and bank for the Goblets on the board), <i>Levy</i> (● for your Swords), <i>Vigil</i> (draw 1, bury 1), <i>Pilgrim’s Tale</i> (draw for your Tomes) and <i>Harvest Moon</i> (bank ◇ for your largest region, where no raider can reach it).</li></ul>' },
+      { id: 'city', title: 'The City Folio', html: '<p>Twelve cards from the city at dawn, two a suit, opened by winning every quarter of Act III. Switch them on under <b>Folios</b> on the New game page. They carry a small pixel gate <i class="city-mark"></i> after their name, and mix with the other folios.</p><ul>' +
+        '<li>Their word is <b>Rent</b>. A rival who places a card next to a claimed Rent card pays its Rent in ● on top of the cost (the space shows the higher price), and the Rent card’s owner banks 1◇. Owners pay no Rent to their own cards; unclaimed or Ruined cards charge nothing.</li>' +
+        '<li><i>Market Hall</i> (Rent 2) scores the different players around it, <i>Counting House</i> (Rent 3) the rival cards around it, <i>Debtors’ Prison</i> (Rent 2) the Ruins, <i>Physic Garden</i> (Rent 1) the Leaf cards next to it, <i>Paupers’ Field</i> (Rent 1) your buried cards.</li>' +
+        '<li><b>Guilds:</b> the <i>Guildhall</i> (Rent 2) and the <i>Allotments</i> can be claimed by any number of players, even when already claimed. Every claimant owns them and scores them in full; members pay the Guildhall no Rent, and every member banks when an outsider pays it.</li>' +
+        '<li><i>City Wall</i> goes only east or west of a card; your cards next to it can’t be Ruined, contested or Cursed (Overwhelm still works). <i>Bell Tower</i> scores 1◇ for every four cards on the board.</li>' +
+        '<li>Four Actions: <i>Tavern Row</i> (● for every claimed Rent card on the board), <i>The Notary</i> (cards for your Rent cards), <i>The Bailiff</i> (Ruin a rival’s card next to one of your Rent cards).</li></ul>' },
       { id: 'river', title: 'The River Folio', html: '<p>Twelve cards from the river towns, two a suit, opened by winning every town of Act II. Switch them on under <b>Folios</b> on the New game page, and see them in the Library under <b>Cards → The River Folio</b>. They carry a small wave <i class="river-mark"></i> after their name, and can be played with or without the Pilgrim’s Folio.</p><ul>' +
         '<li>Their word is <b>downstream</b>. The river runs north to south (top to bottom of the board): a card’s <b>downstream</b> is the unbroken run of cards straight south of it, its <b>upstream</b> the run north, and its <b>column line</b> both together. An empty space or a <b>Ruined</b> card ends the river.</li>' +
         '<li><i>Mill Race</i> scores everything downstream: build it at the head of a column. <i>Water Meadow</i> scores everything upstream, Leaf twice: build it at the mouth. <i>Showboat</i> counts the Goblets in its column line and <i>Water Clock</i> its suits, whoever owns them.</li>' +
@@ -2699,7 +2711,7 @@
       case 'fit': ctx.ui.fit = true; render(); return;
       case 'start': {
         var players = []; for (var i = 0; i < setup.n; i++) players.push({ name: setup.players[i].name.trim() || ('Player ' + (i + 1)), arch: setup.players[i].arch, color: COLORS[i] });
-        var st = E.newGame(folioDefs(app.lib, { folio: folioOn(), river: riverOn() }), { folio: folioOn(), river: riverOn(), seed: window.ksSeed, players: players, handSize: +setup.handSize || 4, meeples: +setup.meeples || 8, target: +setup.target || 52, enforceWeak: setup.enforceWeak, foundationBy: +setup.foundationBy, drawPerTurn: setup.drawPerTurn === '' || setup.drawPerTurn == null ? 2 : +setup.drawPerTurn, autoEnd: setup.autoEnd, seatStart: setup.seatStart, burySuitOW: setup.burySuitOW, defense: setup.defense, adjDiscount: setup.adjDiscount, noWander: setup.noWander, ascension: setup.ascension, lastRound: setup.lastRound !== false, banking: setup.banking !== false, buyClaim: setup.buyClaim !== false, market: +setup.market ? 3 : 0, burn: !!setup.burn, contest: contestOn(), worm: !!setup.worm, commissions: !!setup.commissions });
+        var st = E.newGame(folioDefs(app.lib, { folio: folioOn(), river: riverOn(), city: cityOn() }), { folio: folioOn(), river: riverOn(), city: cityOn(), seed: window.ksSeed, players: players, handSize: +setup.handSize || 4, meeples: +setup.meeples || 8, target: +setup.target || 52, enforceWeak: setup.enforceWeak, foundationBy: +setup.foundationBy, drawPerTurn: setup.drawPerTurn === '' || setup.drawPerTurn == null ? 2 : +setup.drawPerTurn, autoEnd: setup.autoEnd, seatStart: setup.seatStart, burySuitOW: setup.burySuitOW, defense: setup.defense, adjDiscount: setup.adjDiscount, noWander: setup.noWander, ascension: setup.ascension, lastRound: setup.lastRound !== false, banking: setup.banking !== false, buyClaim: setup.buyClaim !== false, market: +setup.market ? 3 : 0, burn: !!setup.burn, contest: contestOn(), worm: !!setup.worm, commissions: !!setup.commissions });
         st.players.forEach(function (pl, i) { var kind = setup.players[i].kind; if (kind && kind !== 'human') pl.bot = kind; });
         app.game = newCtx(st, 'game'); lsSet('cs.game', st); lsSet('cs.setup', setup); app.page = 'game'; render(); return;
       }

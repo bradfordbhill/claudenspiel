@@ -3775,9 +3775,62 @@ var KData = (function () {
   if (typeof process !== 'undefined' && process.env && process.env.RIVER_DROP) RIVER = RIVER.filter(function (d) { return process.env.RIVER_DROP.split(',').indexOf(d.id) < 0; });
   RIVER.forEach(function (d) { d.folio = 'river'; d.burn = RIVER_BURNS[d.id]; BURNS[d.id] = RIVER_BURNS[d.id]; });
   function withRiver(lib) { var have = {}; lib.forEach(function (d) { have[d.id] = 1; }); return lib.concat(RIVER.filter(function (d) { return !have[d.id]; })); }
+  // The City Folio (Claudenspiel 1.0): twelve cards from the city at dawn, two a suit, opened by winning Act III. Its word
+  // is *Rent*: a rival who places a card next to a Rent card pays that much ● more, and the Rent card's owner banks 1◇
+  // (each of its owners, for a guild card). Unclaimed and Ruined cards collect nothing. So the city makes spaces that
+  // cost: the best square on the board may be the one beside a rival's Market Hall, and you will pay to stand there.
+  var CITY = [
+    c({ id: 'market-hall', name: 'Market Hall', suit: 'Goblet', cost: 8, income: 3, copies: 2, mods: { rent: 2 }, score: { kind: 'perAdjacentOwner', n: 3, max: 9 }, sees: { area: 'adjacent' },
+      text: 'Rent 2. 3◇ for each different player who owns a card next to it (you count), up to 9◇.',
+      note: 'Everyone comes to market, and everyone pays for a stall. It wants a crowd, not a court.' }),
+    c({ id: 'tavern-row', name: 'Tavern Row', suit: 'Goblet', type: 'Action', cost: 3, copies: 2, onPlay: [{ do: 'perGain', gain: 'ap', of: 'rentBoard', base: 2, n: 2, max: 10 }],
+      text: 'Gain 2●, and 2● more for each claimed Rent card on the board, whoever owns it (up to 10●).',
+      note: 'The rents are paid in the taverns. The more landlords in town, the deeper the purses.' }),
+    c({ id: 'guildhall', name: 'Guildhall', suit: 'Sceptre', cost: 9, income: 2, copies: 2, mods: { rent: 2, multiClaim: true }, score: { kind: 'flat', n: 5 },
+      text: 'Rent 2. Any number of players may claim it, even when it is claimed; each claimant owns it and scores its 5◇. Members pay it no Rent.',
+      note: 'Join the guild or pay its dues. Every member collects when an outsider builds beside the hall.' }),
+    c({ id: 'counting-house', name: 'Counting House', suit: 'Sceptre', cost: 11, income: 3, mods: { rent: 3 }, score: { kind: 'perSurroundOpp', n: 2, max: 8 }, sees: { area: 'surround8' },
+      text: 'Rent 3. 2◇ for each rival card around it, corners included (up to 8◇).',
+      note: 'The bank sits where the money is: among other people’s houses, charging them for the view.' }),
+    c({ id: 'city-wall', name: 'City Wall', suit: 'Sword', cost: 7, income: 1, copies: 2, place: ['E', 'W'], mods: { wall: true }, score: { kind: 'flat', n: 3 },
+      text: 'Place it only east or west of a card. Your cards next to it are warded: they can’t be Ruined, contested or Cursed.',
+      note: 'The city’s first gift is safety. A wall runs sideways, so plan the row you want behind it.' }),
+    c({ id: 'bailiff', name: 'The Bailiff', suit: 'Sword', type: 'Action', cost: 5, copies: 2, onPlay: [{ do: 'ruin', area: 'rentNeighbours', oppOwned: true }],
+      text: 'Ruin a card a rival owns next to a Rent card you own.',
+      note: 'The rent is overdue. The bailiff only calls on your own tenants, so first be a landlord.' }),
+    c({ id: 'paupers-field', name: 'Paupers’ Field', suit: 'Bone', cost: 4, income: 1, copies: 2, mods: { rent: 1 }, score: { kind: 'perBuriedInKingdom', n: 1, max: 6 },
+      text: 'Rent 1. 1◇ for each card buried in your Kingdom (up to 6◇).',
+      note: 'Cheap ground outside the walls. The city pays a little to bury its dead next to yours.' }),
+    c({ id: 'debtors-prison', name: 'Debtors’ Prison', suit: 'Bone', cost: 6, income: 3, mods: { rent: 2 }, score: { kind: 'perSurroundRuined', n: 3, max: 9 }, sees: { area: 'surround8' },
+      text: 'Rent 2. 3◇ for each Ruined card around it, corners included (up to 9◇).',
+      note: 'Where the ruined end up. It profits from every wreck nearby and charges the living to visit.' }),
+    c({ id: 'physic-garden', name: 'Physic Garden', suit: 'Leaf', cost: 6, income: 2, copies: 2, mods: { rent: 1 }, score: { kind: 'perAdjacentSuit', n: 2, suit: 'Leaf', max: 8 }, sees: { area: 'adjacent', suit: 'Leaf' },
+      text: 'Rent 1. 2◇ for each Leaf card next to it (up to 8◇).',
+      note: 'A walled garden of herbs. The Gardener’s rent is small, but the beds beside it bloom.' }),
+    c({ id: 'allotments', name: 'Allotments', suit: 'Leaf', cost: 3, income: 1, mods: { multiClaim: true }, score: { kind: 'flat', n: 3 },
+      text: 'Any number of players may claim it, even when it is claimed; each claimant owns it and scores its 3◇.',
+      note: 'A shared plot at the edge of town: cheap, small, and everyone’s. A meeple’s worth of common ground.' }),
+    c({ id: 'bell-tower', name: 'Bell Tower', suit: 'Tome', cost: 9, income: 2, copies: 2, sees: { area: 'board' }, score: { kind: 'perBoardCards', n: 1, per: 4, max: 9 },
+      text: '1◇ for every four cards on the board, whoever owns them (up to 9◇).',
+      note: 'It sees the whole city and rings for all of it. Slow early, and the last card on the board pays.' }),
+    c({ id: 'notary', name: 'The Notary', suit: 'Tome', type: 'Action', cost: 3, onPlay: [{ do: 'perGain', gain: 'draw', of: 'rentMine', base: 1, n: 1, max: 3 }],
+      text: 'Draw a card, and one more for each Rent card you own (up to 3 cards).',
+      note: 'Every lease needs a clerk. A landlord’s paperwork turns into a full hand.' })
+  ];
+  var CITY_BURNS = {
+    'market-hall': [{ k: 'coin', n: 4 }], 'tavern-row': [{ k: 'coin', n: 3 }],
+    'guildhall': [{ k: 'bank', n: 1 }, { k: 'reclaim' }], 'counting-house': [{ k: 'coin', n: 5 }, { k: 'bank', n: 1 }],
+    'city-wall': [{ k: 'ward' }], 'bailiff': [{ k: 'sword' }],
+    'paupers-field': [{ k: 'bury' }], 'debtors-prison': [{ k: 'per', of: 'ruined', n: 1, max: 3 }],
+    'physic-garden': [{ k: 'per', of: 'mine', suit: 'Leaf', n: 1, max: 3 }], 'allotments': [{ k: 'meeple' }],
+    'bell-tower': [{ k: 'draw', n: 2 }], 'notary': [{ k: 'draw', n: 2 }]
+  };
+  if (typeof process !== 'undefined' && process.env && process.env.CITY_DROP) CITY = CITY.filter(function (d) { return process.env.CITY_DROP.split(',').indexOf(d.id) < 0; });
+  CITY.forEach(function (d) { d.folio = 'city'; d.burn = CITY_BURNS[d.id]; BURNS[d.id] = CITY_BURNS[d.id]; });
+  function withCity(lib) { var have = {}; lib.forEach(function (d) { have[d.id] = 1; }); return lib.concat(CITY.filter(function (d) { return !have[d.id]; })); }
   // A deck with any of the folios: which = { folio: bool, river: bool }.
-  function withFolios(lib, which) { which = which || {}; var out = lib; if (which.folio) out = withFolio(out); if (which.river) out = withRiver(out); return out; }
+  function withFolios(lib, which) { which = which || {}; var out = lib; if (which.folio) out = withFolio(out); if (which.river) out = withRiver(out); if (which.city) out = withCity(out); return out; }
 
-  return { SUITS: SUITS, TYPES: TYPES, ALL4: ALL4, STARTER: STARTER, BURNS: BURNS, FOLIO: FOLIO, withFolio: withFolio, RIVER: RIVER, withRiver: withRiver, withFolios: withFolios, make: c };
+  return { SUITS: SUITS, TYPES: TYPES, ALL4: ALL4, STARTER: STARTER, BURNS: BURNS, FOLIO: FOLIO, withFolio: withFolio, RIVER: RIVER, withRiver: withRiver, CITY: CITY, withCity: withCity, withFolios: withFolios, make: c };
 })();
 if (typeof module !== 'undefined') module.exports = KData;

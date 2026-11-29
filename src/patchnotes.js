@@ -1,6 +1,12 @@
 /* Claudenspiel patch notes, newest first (Claudenspiel's own; Kartenspiel keeps its own in its repository).
    v must be new for each entry. Players who have played before see the newest one in a "What's new" window. */
 var KPatch = [
+  { v: 'cs-1.0-pre-city', date: '29 November 2026', title: 'The City Folio', notes: [
+    'Win every quarter of Act III of the campaign and <b>the City Folio</b> opens: twelve new cards from the city at dawn, two a suit, marked with a little pixel gate. Switch it on under <b>Folios</b> on the New game page.',
+    'Its word is <b>Rent</b>. A rival who places a card next to a claimed Rent card pays its Rent in ● on top of the cost, and the owner banks 1◇. The space shows the higher price before you place. <b>Market Hall</b>, <b>Counting House</b>, <b>Debtors’ Prison</b>, <b>Physic Garden</b> and <b>Paupers’ Field</b> all charge Rent, and each scores something different about its neighbours.',
+    '<b>Guilds:</b> anyone may claim the <b>Guildhall</b> and the <b>Allotments</b>, even when someone already has. Every member owns it and scores it in full, and members pay the Guildhall no Rent. Join the guild, or pay its dues.',
+    'The <b>City Wall</b> goes only east or west of a card and wards your cards beside it against Ruin, contest and Curse. The <b>Bell Tower</b> scores the whole board. Four Actions: <b>Tavern Row</b>, <b>The Notary</b> and <b>The Bailiff</b>, who Ruins a rival’s card beside one of your Rent cards. A new deed: <b>Rentier</b>.'
+  ] },
   { v: 'cs-1.0-pre-commissions', date: '29 November 2026', title: 'Sealed Commissions', notes: [
     'A second mode under <b>Modes</b> on the New game page: <b>Sealed Commissions</b>. Every player is dealt two letters from patrons of the land, fourteen in all: <b>the Herald’s Roll</b> wants five suits in your Kingdom, <b>the Wallwrights</b> four of your cards on one road, <b>the Jeweller</b> one card worth 15◇, <b>the Marcher Lords</b> five of your cards on a rival’s border, <b>the Ruin-Wardens</b> three Ruins around you, and so on.',
     'Only you can see your letters. They sit under the players with a row of pips for your progress. Your rivals see that you hold two sealed letters, and nothing else, and so does the Genius: it guesses at them, it never reads them.',

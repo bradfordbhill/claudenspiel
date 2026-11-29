@@ -62,6 +62,9 @@ What Claudenspiel's rules and cards should become. ✅ done (with the release), 
 - ✅ 1.0-pre More Grounds, one per suit: Library (Tome: building beside it draws a card, once a turn), Barrow (Bone: a burial beside it banks 2◇ for the burier), Shrine (Sceptre: cards beside it can't be contested or Cursed). Deck 128.
 - ✅ 0.7 You'll Regret That: a normal play too (3●: a card next to one of yours produces no ●), so no card is ever dead in hand.
 - ✅ 1.0-pre The Pilgrim's Folio: Feast Day and the Ossuary Bell from this list, and ten more built around the **line** (the unbroken run of cards through a card in its row or column): Pilgrim's Way, Cartographer, Hedgerow, Wayside Inn, Watchfire, Chapter House, Levy, Vigil, Harvest Moon, Pilgrim's Tale.
+- ✅ 1.0-pre The City Folio: **Rent** (a rival placing next to a claimed Rent card pays extra ●, the owner banks 1◇), guild cards anyone may claim, the City Wall, the Bailiff. Rent is paid only 0.3–0.8 times a game: it zones more than it taxes.
+- ▶ Make Rent worth paying: tenant cards that score for standing next to a rival's Rent card, or Rent on claims.
+- ○ The City Folio together with the other two folios: measure.
 - ○ Pilgrim's Road (Sceptre Blessing, 6●): a card of yours can't be Ruined until your next turn, and claiming next to it costs no meeple.
 - ○ Highwaymen (6●, Ruin a card in the line of a card you own): built and measured, more Ruins but none of them the Warmonger's. Kept for a mode where Ruins should be common.
 - ○ A line card that reaches past gaps (a Bridge: the line goes on across one empty space).

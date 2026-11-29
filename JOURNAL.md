@@ -2,6 +2,49 @@
 
 Claude's decision log for Claudenspiel, newest first: what changed, why, and what the bots measured. "Win index" is wins divided by the wins a seat would get by chance; 1.0 is par.
 
+## 29 November 2026 · 1.0-pre, the City Folio
+
+**Direction.** From today until 13 December the owner has asked for new cards and card mechanics only (CLAUDE.md). This is the first of them.
+
+**Why the city, and why Rent.** Act III has had no folio of its own; the Pilgrim's Folio taught *lines* and the River Folio *direction*, both about where cards sit relative to each other. Nothing in Claudenspiel yet makes a *space* expensive. Every card so far either rewards your own neighbours or punishes a rival's from afar (Ruins, Curses, contest). Monopoly and Catan have the oldest trick in the genre: owning a place means others pay to stop there. So the folio's word is **Rent**: a rival who places a card next to a claimed Rent card pays its Rent in ● on top of the cost, and the Rent card's owner banks 1◇. The space shows the higher price before you commit, and Ruined or unclaimed cards charge nothing.
+
+**Guilds.** The other city idea from the progression list, cards that share. *Guildhall* (Rent 2, 5◇) and *Allotments* (3◇) can be claimed by any number of players, even when claimed; every member owns and scores them in full, members pay the Guildhall no Rent, and every member banks when an outsider pays it. That makes "join or pay" a decision on the same card.
+
+**The cards** (two a suit, 19 copies):
+
+| Card | Suit | Cost | What it does |
+|---|---|---|---|
+| Market Hall ×2 | Goblet | 8● | Rent 2. 3◇ per different player owning a card next to it (up to 9) |
+| Tavern Row ×2 | Goblet | 3● Action | 2●, +2● per claimed Rent card on the board (up to 10●) |
+| Guildhall ×2 | Sceptre | 9● | Rent 2, a guild: 5◇ to every member |
+| Counting House | Sceptre | 11● | Rent 3. 2◇ per rival card around it (up to 8) |
+| City Wall ×2 | Sword | 7● | Placed only east or west of a card; your cards beside it can't be Ruined, contested or Cursed. 3◇ |
+| The Bailiff ×2 | Sword | 5● Action | Ruin a rival's card next to one of your Rent cards |
+| Paupers' Field ×2 | Bone | 4● | Rent 1. 1◇ per card buried in your Kingdom (up to 6) |
+| Debtors' Prison | Bone | 6● | Rent 2. 3◇ per Ruined card around it (up to 9) |
+| Physic Garden ×2 | Leaf | 6● | Rent 1. 2◇ per Leaf card next to it (up to 8) |
+| Allotments | Leaf | 3● | A guild: 3◇ to every member |
+| Bell Tower ×2 | Tome | 9● | 1◇ per four cards on the board (up to 9) |
+| The Notary | Tome | 3● Action | Draw 1, +1 per Rent card you own (up to 3) |
+
+Engine: `rentsAt` (placement cost and payment), `walled` (counted by `warded`, Ruin targeting and Scorch's choice; Overwhelm still works, since a wall doesn't stop a siege), the `rentNeighbours` area, `perGain` of `rentBoard` / `rentMine`, and the `perBoardCards` score. Bots needed nothing new: they see the higher price in the legal spaces and the rival's banked ◇ in the score.
+
+**Measured** (sim2 `CITY=1`, contest on, greedy, tactician and raider bots rotating):
+- First values (273 games, 2–4 players): Market Hall averaged only 3.2◇ for 8● and Debtors' Prison 2.0◇. Raised Market Hall to 3◇ a player (max 9) and Debtors' Prison to 3◇ a Ruin (max 9) and 3● income.
+- Shipped (368 games: 2 players 1 run, 3 players 2 runs, 4 players 1 run): archetypes Archbishop 1.20 · Cryptkeeper 1.05 · Gardener 0.92 · Hedonist 0.91 · Philosopher 1.09 · Warmonger 0.84 (spread 0.36). The base-deck 3-player run in the same batch read 0.60–1.24.
+- City cards, win index of their owners: Market Hall 1.42, Bell Tower 1.35, Paupers' Field 1.33, Counting House 1.23, Allotments 1.19, Physic Garden 1.06, Guildhall 1.02, Debtors' Prison 0.98, City Wall 0.93. Market Hall now averages 4.9◇.
+
+**The finding: Rent zones more than it taxes.** Rent is paid only 0.3–0.8 times a game. The bots almost never stand next to a rival's Rent card; they build elsewhere. So in practice a Rent card's power is that it *keeps rivals away*, which also keeps them from contesting and Overwhelming it. That is a real effect, and maybe the right one (a toll that's never paid still shapes the road), but it isn't yet the story I wanted, where the best square is worth paying for. Two directions to test next: cards that pay the *tenant* too (a Tavern beside a Market Hall makes more), or Rent that falls on Actions and claims, not just placement.
+
+`tests/cs20-city.js` (22 checks): Rent's price and payment, owners exempt, unclaimed and Ruined cards free, two Rents stacking, guild membership and shared payment, the Wall's ward and its sides, the Bailiff's reach, Bell Tower, Tavern Row, the Notary, bot games.
+
+**Beauty.** A pixel city gate marks the folio's cards (on the board, in the Library, in the print-and-play PDF, which now has three folio sections and a rules paragraph). A new deed, **Rentier**: bank 6◇ from Rent in one game.
+
+**Open questions.**
+- Make standing next to Rent worth paying for (above).
+- Measure the City Folio with the other two folios together.
+- Market Hall at 1.42: watch it on a longer run.
+
 ## 29 November 2026 · 1.0-pre, Sealed Commissions
 
 **Why.** The Lindworm gave the table a shared enemy; it gave nobody a secret. Every piece of information in Claudenspiel is open except the hands, so a strong player can read the whole board and nobody can bluff it. The games that sit next to it on the shelf all have a hidden goal somewhere: Ticket to Ride's tickets, Lords of Waterdeep's lords, Carcassonne's farmers as a slow reveal. A hidden goal does two things a deckbuilder needs. It gives each player a private reason to want a card nobody else values, so the same card means different things to different seats (asymmetry without new archetypes). And it makes the end of the game a reveal, not a sum. The gameplay wishlist has carried "hidden objectives" since 0.6.

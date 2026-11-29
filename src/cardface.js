@@ -28,7 +28,7 @@ var KFace = (function () {
   }
   // The Pilgrim's Folio's mark: a small pixel waymark (a road running to the horizon) after the card's name.
   // The River Folio's: a small pixel river under a dusk sky.
-  function folioMark(d) { return !d || !d.folio ? '' : d.folio === 'river' ? '<i class="river-mark" title="The River Folio"></i>' : '<i class="folio-mark" title="The Pilgrim’s Folio"></i>'; }
+  function folioMark(d) { return !d || !d.folio ? '' : d.folio === 'city' ? '<i class="city-mark" title="The City Folio"></i>' : d.folio === 'river' ? '<i class="river-mark" title="The River Folio"></i>' : '<i class="folio-mark" title="The Pilgrim’s Folio"></i>'; }
   // A card's score rule as readable text.
   function scoreText(s) {
     if (!s) return '';
@@ -51,6 +51,8 @@ var KFace = (function () {
       case 'lineSuit': return n + '◇ per ' + s.suit + ' in its row and column' + (s.max ? ' (max ' + s.max + ')' : '');
       case 'perSurroundSuit': return n + '◇ per ' + s.suit + ' around it';
       case 'perSurroundRuined': return n + '◇ per Ruined card around it';
+      case 'perSurroundOpp': return n + '◇ per rival card around it';
+      case 'perBoardCards': return n + '◇ per ' + (s.per || 1) + ' cards on the board';
       case 'perAdjacentOwner': return n + '◇ per player beside it';
       case 'downstream': return n + '◇ per card downstream' + (s.max ? ' (max ' + s.max + ')' : '');
       case 'upstream': return n + '◇ per card upstream, +' + m + ' per ' + s.suit + (s.max ? ' (max ' + s.max + ')' : '');

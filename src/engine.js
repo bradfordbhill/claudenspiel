@@ -125,6 +125,18 @@ var KEngine = (function () {
   function noIncome(st, k) { return curseCardsUnder(st, k).some(function (u) { return rawDef(st, u).curse.effect === 'noIncome'; }); }
   // A card works only if it is on top, not Ruined and not covered by a Curse.
   function active(st, k) { var u = top(st, k); return u && !st.cards[u].ruined && !isCovered(st, k); }
+  // The City Folio. Rent: the claimed, active Rent cards next to k that player p doesn't own, each with its Rent in ●.
+  function rentsAt(st, k, p) {
+    var out = []; n4(k).forEach(function (x) { if (!active(st, x)) return; var u = top(st, x), r = +((def(st, u).mods || {}).rent || 0), cl = st.cards[u].claimants;
+      if (r > 0 && cl.length && cl.indexOf(p) < 0) out.push({ k: x, u: u, rent: r, owners: cl.slice() }); });
+    return out;
+  }
+  function isRent(st, k) { var u = top(st, k); return !!u && active(st, k) && +((def(st, u).mods || {}).rent || 0) > 0; }
+  // City Wall: a card is behind the wall when an active City Wall next to it shares an owner with it.
+  function walled(st, k) {
+    var u = top(st, k); if (!u || st.cards[u].ruined) return false; var cl = st.cards[u].claimants; if (!cl.length || (def(st, u).mods || {}).wall) return false;
+    return n4(k).some(function (x) { if (!active(st, x)) return false; var w = top(st, x); return !!(def(st, w).mods || {}).wall && st.cards[w].claimants.some(function (o) { return cl.indexOf(o) >= 0; }); });
+  }
 
   // Archetype table, read off the Foundation cards: name -> { foundation id, suit, weakTo }.
   function archInfo(st) {
@@ -229,6 +241,7 @@ var KEngine = (function () {
       case 'columnSuits': return capped(s, n * lineSuits(st, lineRun(st, k, 0, 1)));
       case 'columnRuined': return capped(s, n * colAll(st, k).filter(function (x) { return st.cards[top(st, x)].ruined; }).length);
       case 'columnBuried': return capped(s, n * colAll(st, k).concat([k]).reduce(function (a, x) { return a + Math.max(0, st.board[x].length - 1); }, 0));
+      case 'perBoardCards': return capped(s, n * Math.floor(keys(st).length / (+s.per || 1)));   // Bell Tower
       case 'lineRivals': return capped(s, n * lineRun(st, k, 1, 0).concat(lineRun(st, k, 0, 1)).filter(function (x) { if (x === k) return false; var t = st.cards[top(st, x)]; return !t.ruined && t.claimants.some(function (o) { return o !== p; }); }).length);
       default: return 0;
     }
@@ -338,6 +351,7 @@ var KEngine = (function () {
     if (isFree(st, uid)) return 0;
     var d = rawDef(st, uid), extra = 0;
     n4(k).forEach(function (x) { if (active(st, x)) { var m = def(st, top(st, x)).mods || {}; if (m.adjacentCost) extra += +m.adjacentCost; } });
+    if (st.cur != null && !st.opts.sandbox) rentsAt(st, k, st.cur).forEach(function (r) { extra += r.rent; });   // the City Folio's Rent
     var total = Math.max(0, (+d.cost || 0) + extra + taxAt(st, k));   // Crossroads makes extra negative
     if (st.opts.adjDiscount && st.cur != null && n4(k).some(function (x) { return ownedBy(st, x, st.cur); })) total = Math.max(0, total - 3);
     if (st.turn && st.turn.cheap) total = Math.max(0, total - st.turn.cheap);   // a burn's discount, for the next card placed
@@ -375,6 +389,7 @@ var KEngine = (function () {
   // In order: protection, Defense tokens, Rear Guard swap, queue reactions, flip, Foundation payouts.
   function ruinAt(st, k, actor, how) {
     var u = top(st, k); if (!u) return; var c = st.cards[u]; if (c.ruined) return;
+    if (how === 'ruin' && walled(st, k)) { log(st, rawDef(st, u).name + ' stands behind the City Wall.'); return; }
     if (protectedStack(st, k)) { log(st, rawDef(st, u).name + (warded(st, k) ? ' is warded until its owner’s next turn.' : ' is protected by a Standard Bearer buried under it.')); return; }
     if (how === 'ruin' && c.dtok > 0) { c.dtok--; c.defUsed = (c.defUsed || 0) + 1; log(st, rawDef(st, u).name + '’s Defense token absorbs the Ruin (' + c.dtok + ' left).'); return; }
     if (how === 'ruin' && !st.opts.sandbox) {
@@ -471,7 +486,7 @@ var KEngine = (function () {
     return null;
   }
   // A ward (from a burn) lasts until its giver's next turn: no Ruin, Overwhelm, contest or Curse.
-  function warded(st, k) { var u = top(st, k); return !!(u && st.wards && st.wards[u] != null); }
+  function warded(st, k) { var u = top(st, k); return !!(u && st.wards && st.wards[u] != null) || walled(st, k); }
   function overwhelmCount(st, k) {
     var u = top(st, k); if (!u) return null;
     // Grounds are never Overwhelmed and never count as an enemy; their owShift moves the number for cards next to them.
@@ -642,6 +657,7 @@ var KEngine = (function () {
     else if (a === 'westOfOwn') out = kingdom(st, p).map(function (k) { var q = XY(k); return K(q[0] - 1, q[1]); });
     else if (a === 'east1') { var q = XY(src); out = [K(q[0] + 1, q[1])]; }
     else if (a === 'downstream') out = src ? downRun(st, src, 1) : [];   // Fire Ship
+    else if (a === 'rentNeighbours') { var s3 = {}; kingdom(st, p).forEach(function (k) { if (isRent(st, k)) n4(k).forEach(function (x) { s3[x] = 1; }); }); out = Object.keys(s3); }   // The Bailiff
     else if (a === 'ring3') { var r = XY(src); out = [K(r[0] + 3, r[1]), K(r[0] - 3, r[1]), K(r[0], r[1] + 3), K(r[0], r[1] - 3)]; }
     else out = keys(st);
     return out.filter(function (k, i) { return out.indexOf(k) === i && k !== src && top(st, k); });
@@ -652,7 +668,7 @@ var KEngine = (function () {
       var u = top(st, k), c = st.cards[u], d = rawDef(st, u);
       if (untargetable(st, u)) return false; // Foundations and immune cards can never be targeted by card effects
       if (kind === 'curse' && rawDef(st, res.src).curse && rawDef(st, res.src).curse.mode === 'top' && unburiable(st, u)) return false;
-      if (kind === 'ruin') { if (c.ruined || protectedStack(st, k)) return false; if (step.oppOwned && (!c.claimants.length || c.claimants.indexOf(res.player) >= 0)) return false; if (step.ownerIs === 'ctx' && c.claimants.indexOf(res.ctx.ownerIs) < 0) return false; }
+      if (kind === 'ruin') { if (c.ruined || protectedStack(st, k) || walled(st, k)) return false; if (step.oppOwned && (!c.claimants.length || c.claimants.indexOf(res.player) >= 0)) return false; if (step.ownerIs === 'ctx' && c.claimants.indexOf(res.ctx.ownerIs) < 0) return false; }
       if (kind === 'suit') { if (c.ruined) return false; }
       if (kind === 'curse') { if (c.ruined || isFoundation(st, u) || isCovered(st, k) || d.type === 'Curse' || shrinePeace(st, k) || warded(st, k)) return false; }
       if (kind === 'uncurse') { if (!isCursed(st, k)) return false; }
@@ -1089,6 +1105,8 @@ var KEngine = (function () {
       if (s.of === 'mine') cnt = kingdom(st, p).filter(function (x) { return hasSuit(st, top(st, x), s.suit); }).length;
       else if (s.of === 'board') cnt = keys(st).filter(function (x) { var t = top(st, x); return !st.cards[t].ruined && hasSuit(st, t, s.suit); }).length;
       else if (s.of === 'region') cnt = regionCells(st, p).length;
+      else if (s.of === 'rentBoard') cnt = keys(st).filter(function (x) { return isRent(st, x) && st.cards[top(st, x)].claimants.length; }).length;   // Tavern Row
+      else if (s.of === 'rentMine') cnt = kingdom(st, p).filter(function (x) { return isRent(st, x); }).length;   // The Notary
       else if (s.of === 'border') { var kb = kingdom(st, p), seen = {}; kb.forEach(function (k) { n4(k).forEach(function (x) { var t = top(st, x); if (t && kb.indexOf(x) < 0 && !st.cards[t].ruined && st.cards[t].claimants.some(function (o) { return o !== p; })) seen[x] = 1; }); }); cnt = Object.keys(seen).length; }   // Bridge Toll
       var amt = (+s.base || 0) + (+s.n || 1) * Math.floor(cnt / (+s.per || 1)); if (s.max) amt = Math.min(+s.max, amt);
       if (s.gain === 'ap') { pl.ap += amt; log(st, pl.name + ' gains ' + amt + '●.'); }
@@ -1321,7 +1339,7 @@ var KEngine = (function () {
   // The card the Lindworm burns: p's most valuable card that can be Ruined and isn't warded.
   function finestCard(st, p) {
     var best = null, bv = -1;
-    kingdom(st, p).forEach(function (k) { var u = top(st, k); if (st.cards[u].ruined || untargetable(st, u) || isGrounds(st, u) || protectedStack(st, k)) return; var v = cardValue(st, k, p) + 2 * cardIncome(st, k); if (v > bv) { bv = v; best = k; } });
+    kingdom(st, p).forEach(function (k) { var u = top(st, k); if (st.cards[u].ruined || untargetable(st, u) || isGrounds(st, u) || protectedStack(st, k) || walled(st, k)) return; var v = cardValue(st, k, p) + 2 * cardIncome(st, k); if (v > bv) { bv = v; best = k; } });
     return best;
   }
   function scorch(st, p) {
@@ -1412,7 +1430,7 @@ var KEngine = (function () {
     var st = {
       v: 1, defs: {}, players: [], cur: 0, round: 1, deck: [], discard: [], market: [], board: {}, cards: {}, uid: 1,
       turn: null, res: null, pending: null, reveal: null, log: [], winner: null, seed: (setup.seed || Date.now()) % 2147483647,
-      opts: { handSize: setup.handSize || 4, meeples: setup.meeples || 8, target: setup.target || 52, sandbox: !!setup.sandbox, enforceWeak: setup.enforceWeak !== false, lastRound: setup.lastRound !== false, banking: setup.banking !== false, flatIncome: setup.flatIncome || 0, market: setup.market || 0, burn: !!setup.burn, seasons: setup.seasons || 0, seasonLength: setup.seasonLength || 2, seasonRelease: !!setup.seasonRelease, audits: setup.audits || 0, auditPrize: setup.auditPrize || 4, seatTokens: setup.seatTokens != null ? (Array.isArray(setup.seatTokens) ? setup.seatTokens : +setup.seatTokens) : null, buyClaim: setup.buyClaim !== false, foundationBy: setup.foundationBy || 3, drawPerTurn: setup.drawPerTurn != null ? +setup.drawPerTurn : 2, autoEnd: setup.autoEnd !== false, seatStart: setup.seatStart === true, contest: !!setup.contest, folio: !!setup.folio, river: !!setup.river, brokenRoads: setup.brokenRoads !== false, hallowed: !!setup.hallowed, graveFollows: setup.graveFollows !== false,
+      opts: { handSize: setup.handSize || 4, meeples: setup.meeples || 8, target: setup.target || 52, sandbox: !!setup.sandbox, enforceWeak: setup.enforceWeak !== false, lastRound: setup.lastRound !== false, banking: setup.banking !== false, flatIncome: setup.flatIncome || 0, market: setup.market || 0, burn: !!setup.burn, seasons: setup.seasons || 0, seasonLength: setup.seasonLength || 2, seasonRelease: !!setup.seasonRelease, audits: setup.audits || 0, auditPrize: setup.auditPrize || 4, seatTokens: setup.seatTokens != null ? (Array.isArray(setup.seatTokens) ? setup.seatTokens : +setup.seatTokens) : null, buyClaim: setup.buyClaim !== false, foundationBy: setup.foundationBy || 3, drawPerTurn: setup.drawPerTurn != null ? +setup.drawPerTurn : 2, autoEnd: setup.autoEnd !== false, seatStart: setup.seatStart === true, contest: !!setup.contest, folio: !!setup.folio, river: !!setup.river, city: !!setup.city, brokenRoads: setup.brokenRoads !== false, hallowed: !!setup.hallowed, graveFollows: setup.graveFollows !== false,
         burySuitOW: setup.burySuitOW !== false, defense: setup.defense !== false, adjDiscount: setup.adjDiscount !== false, noWander: setup.noWander !== false, ascension: setup.ascension !== false, worm: !!setup.worm && !setup.sandbox, commissions: !!setup.commissions && !setup.sandbox }
     };
     defs.forEach(function (d) { var c = clone(d); c.art = ''; st.defs[d.id] = c; });
@@ -1515,6 +1533,8 @@ var KEngine = (function () {
         st.board[a.k] = [uid]; st.turn.lastKey = a.k; st.turn.played++;
         var d = rawDef(st, uid);
         log(st, pl.name + ' plays ' + d.name + ' at ' + a.k + ' for ' + cost + '●.');
+        if (!st.opts.sandbox) rentsAt(st, a.k, p).forEach(function (r) { r.owners.forEach(function (o) { bank(st, o, 1, r.u); }); st.rentPaid = (st.rentPaid || 0) + r.rent;
+          log(st, pl.name + ' pays ' + r.rent + '● Rent to ' + rawDef(st, r.u).name + ': ' + r.owners.map(function (o) { return st.players[o].name; }).join(' and ') + ' bank' + (r.owners.length > 1 ? '' : 's') + ' 1◇.'); });
         if (d.type === 'Foundation') {
           st.cards[uid].claimants = [p]; st.cards[uid].fixed = true; pl.foundationPlaced = true;
           if (!st.opts.sandbox) { pl.ap += +d.income || 0; st.turn.paid[uid] = 1; log(st, d.name + ' produces ' + d.income + '● right away.'); }
@@ -1876,7 +1896,7 @@ var KEngine = (function () {
     burnBlock: burnBlock, BURN: BURN, burnSteps: burnSteps, burnText: burnText, defBurn: defBurn, defBurnText: defBurnText, burnStepText: burnStepText, burnNeedsCell: burnNeedsCell, burnGain: burnGain, warded: warded, legalCells: legalCells, needsPlacement: needsPlacement, protectedStack: protectedStack, funds: funds, curseFx: curseFx, hasSuit: hasSuit, onSuitBuried: onSuitBuried, valueParts: valueParts, bankedBreakdown: bankedBreakdown, abilityReady: abilityReady, isFree: isFree, untargetable: untargetable, playBlock: playBlock, sight: sight, bounds: bounds, top: top, keys: keys, def: def, rawDef: rawDef,
     suitOf: suitOf, isCursed: isCursed, isCovered: isCovered, noIncome: noIncome, overwhelmCount: overwhelmCount, enemies: enemies,
     shrinePeace: shrinePeace, groundsAround: groundsAround, archInfo: archInfo, largestRegion: largestRegion, isGrounds: isGrounds, CLAIM_PRICE: CLAIM_PRICE, CONTEST_PRICE: CONTEST_PRICE, contestOptions: contestOptions, lineRun: lineRun, longestLine: longestLine, downRun: downRun, colAll: colAll, ferryable: ferryable, BANK_RATE: BANK_RATE, BANK_MAX: BANK_MAX, kingdom: kingdom, claimOptions: claimOptions, redact: redact, cardIncome: cardIncome, n4: n4, K: K, XY: XY, SUITS: SUITS,
-    OMENS: OMENS, OMEN_DECK: OMEN_DECK, STRIKE_PRICE: STRIKE_PRICE, STRIKE_WOUND: STRIKE_WOUND, LAUREL: LAUREL, laurelOf: laurelOf, wormForecast: wormForecast, wormGrowth: wormGrowth, leaders: leaders, finestCard: finestCard,
+    OMENS: OMENS, OMEN_DECK: OMEN_DECK, STRIKE_PRICE: STRIKE_PRICE, STRIKE_WOUND: STRIKE_WOUND, LAUREL: LAUREL, laurelOf: laurelOf, wormForecast: wormForecast, wormGrowth: wormGrowth, leaders: leaders, finestCard: finestCard, rentsAt: rentsAt, isRent: isRent, walled: walled,
     COMMISSIONS: COMMISSIONS, COMM_IDS: COMM_IDS, commissionsOf: commissionsOf, commProgress: commProgress, commScore: commScore, openSeals: openSeals
   };
 })();
