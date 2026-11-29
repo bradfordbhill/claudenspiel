@@ -1,6 +1,12 @@
 /* Claudenspiel patch notes, newest first (Claudenspiel's own; Kartenspiel keeps its own in its repository).
    v must be new for each entry. Players who have played before see the newest one in a "What's new" window. */
 var KPatch = [
+  { v: 'cs-1.0-pre-commissions', date: '29 November 2026', title: 'Sealed Commissions', notes: [
+    'A second mode under <b>Modes</b> on the New game page: <b>Sealed Commissions</b>. Every player is dealt two letters from patrons of the land, fourteen in all: <b>the Herald’s Roll</b> wants five suits in your Kingdom, <b>the Wallwrights</b> four of your cards on one road, <b>the Jeweller</b> one card worth 15◇, <b>the Marcher Lords</b> five of your cards on a rival’s border, <b>the Ruin-Wardens</b> three Ruins around you, and so on.',
+    'Only you can see your letters. They sit under the players with a row of pips for your progress. Your rivals see that you hold two sealed letters, and nothing else, and so does the Genius: it guesses at them, it never reads them.',
+    'The letters pay nothing during the game and never start the last round. When it ends, <b>the seals break</b>: every commission fulfilled at that moment adds its ◇ (5 to 7) to your total. In the bots’ games about one game in ten is decided by the letters.',
+    'Two new deeds: <b>Patron’s Favour</b> (fulfil both letters) and <b>Sealed Fate</b> (win from behind once the seals break).'
+  ] },
   { v: 'cs-1.0-pre-lindworm', date: '28 November 2026', title: 'The Lindworm', notes: [
     'A new mode under <b>Modes</b> on the New game page: <b>the Lindworm</b>, a dragon that plays against the whole table. It is no player. It has a hoard of ◇ and a deck of omens, and one omen always shows, so you can see what is coming.',
     'After every round it wakes: its hoard grows (a little more each round) and the omen comes true. <b>Scorch</b> burns the leader’s finest card, <b>Wrath</b> the two leaders’, <b>Toll</b> takes up to 3◇ of the leader’s banked ◇, <b>Wingbeat</b> lifts a meeple off everyone’s weakest card, <b>Greed</b> fattens the hoard and <b>Slumber</b> lets you breathe. A warded card is passed over.',

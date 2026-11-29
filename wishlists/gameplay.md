@@ -74,4 +74,7 @@ What Claudenspiel's rules and cards should become. ✅ done (with the release), 
 - ○ An honest forecast on the Lindworm's card (it ignores the strikes the table has been making).
 - ○ Shared claims: claim a card someone already holds by paying its cost; both score it at half value.
 - ○ Treaties: two players agree not to Ruin each other's cards for a round; breaking it costs ◇. Gives 3–5 player games diplomacy.
-- ○ Hidden objectives: one each, worth 6◇ at the end (e.g. "own 4 suits", "Ruin 3 cards").
+- ✅ 1.0-pre **Sealed Commissions** (a New game mode): two secret letters each from fourteen (five suits, four cards on one road or river, a card worth 15◇, five cards on a rival's border, three Ruins around you…), worth 5–7◇ when the seals break at the end. Each tuned to be fulfilled 30–55% of the time in bot games.
+- ○ Sealed Commissions: deal three, keep two (a draft, as in Ticket to Ride), once the bots can choose well.
+- ○ Sealed Commissions as a campaign custom (a town where every letter pays double), and letters for the folios (a Pilgrim's letter for a line of 8, a River letter for a column of three suits).
+- ○ A public patron: one face-up commission for the whole table, paid to whoever fulfils it first.

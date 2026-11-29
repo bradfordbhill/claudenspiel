@@ -2,6 +2,44 @@
 
 Claude's decision log for Claudenspiel, newest first: what changed, why, and what the bots measured. "Win index" is wins divided by the wins a seat would get by chance; 1.0 is par.
 
+## 29 November 2026 · 1.0-pre, Sealed Commissions
+
+**Why.** The Lindworm gave the table a shared enemy; it gave nobody a secret. Every piece of information in Claudenspiel is open except the hands, so a strong player can read the whole board and nobody can bluff it. The games that sit next to it on the shelf all have a hidden goal somewhere: Ticket to Ride's tickets, Lords of Waterdeep's lords, Carcassonne's farmers as a slow reveal. A hidden goal does two things a deckbuilder needs. It gives each player a private reason to want a card nobody else values, so the same card means different things to different seats (asymmetry without new archetypes). And it makes the end of the game a reveal, not a sum. The gameplay wishlist has carried "hidden objectives" since 0.6.
+
+**The rules.**
+- Each player is dealt **two letters** from fourteen patrons. Only their holder sees them.
+- Each letter asks for a **shape of Kingdom**, checked on the board: five suits (the Herald's Roll), four of your cards on one road or one river, whoever owns the cards between (the Wallwrights, the Spire Masons), a region of six (the Great Estate), five cards on a rival's border (the Marcher Lords), five buried cards (the Ossuary Brothers), three cards beside Grounds (the Pilgrims), a card worth 15◇ (the Jeweller), five columns (the Surveyor), four of one suit (the Dyers' Guild), 4◇ banked (the Treasury), 28● a turn (the Mint), three Ruins on your border (the Ruin-Wardens), six cards downstream (the Ferrymen).
+- They pay nothing during the game and **never start the last round**. When the game ends the seals break, and each letter fulfilled *at that moment* adds its 5–7◇ before the winner is decided.
+
+Some reasons:
+- *Pictures, not tallies.* Every letter is a fact about the board, never a count of things that happened ("Ruin 3 cards"). So progress can be shown to its holder with pips, the bots can value it, and, best of all, a rival can break it: contest the fourth card of a road, Ruin the card worth 15◇. Since nobody knows which letters you hold, they can only guess from what you are building.
+- *Roads and rivers that run through rivals.* My first Wallwrights wanted four of your own cards side by side; it was fulfilled 25% of the time and taught the wrong habit (build a wall, stay away from others). Counting your cards anywhere on an unbroken row makes a rival's card part of your road: 42% fulfilled, and a reason to build *through* other Kingdoms.
+- *They can't start the last round.* If letters counted toward 52◇, a player would have to reveal them to end the game, or the game would end on a number nobody could see. Kept out of the race, they only change who wins it.
+- *The Genius plays blind.* `E.redact` turns every rival's letter into a sealed '?', and the bots value a sealed letter at 2.5◇ (`COMM_GUESS`, about what a letter paid in self-play). Their own letters they value by progress squared, so the last step counts most. A test checks the Genius's imagined worlds never hold a rival's letter.
+- *A bug found on the way.* The first runs dealt the Herald's Roll 17 times and the Wallwrights 169 times in 1,348 letters. The game's seeded shuffle takes `seed % (i + 1)` from a power-of-two LCG, whose low bits cycle. The deck deal is unchanged (changing it would change every saved seed), but the letters are dealt from the generator's high bits: 48–69 per letter over 200 deals, against 57 expected.
+
+**Tuning** (sim2, `OPTS='{"commissions":true}'`, greedy, tactician and raider bots, 2–4 players):
+
+| | First values (250 games) | Shipped (337 games) |
+|---|---|---|
+| Easiest | the Mint (16●) 93% | the Treasury (4◇) 57% |
+| Hardest | the Dyers' Guild (five of a suit) 4% | the Dyers' Guild (four) 20% |
+| Paid per letter | 2.23◇ | 2.23◇ |
+| Seals change the winner | 8.8% | 10.7% |
+
+Shipped rates: Treasury 57%, Jeweller 52%, Pilgrims 49%, Mint 48%, Surveyor 48%, Ossuary 47%, Spire Masons 43%, Ferrymen 41%, Wallwrights 40%, Marcher Lords 40%, Ruin-Wardens 31%, Herald's Roll 29%, Great Estate 23%, Dyers' Guild 20%. The hard ones pay 6–7◇, the easy ones 5◇, so every letter is worth 1.4–2.9◇ on average. That is wide on purpose: a hard letter is a gamble you choose to chase or let go.
+
+**Skill.** A hidden goal can add luck (the right letter for your deal) or skill (reading what a rival is building). Paired test, 2 players, contest on, the Genius against a tactician on the same deals: **+17.6 ± 4.3** points with letters (131 deals), +19.2 ± 4.7 without (146). No measurable change either way, so the mode costs no skill. Archetypes with letters (337 games, too few to act on): Archbishop 0.94, Cryptkeeper 1.19, Gardener 0.93, Hedonist 1.05, Philosopher 1.08, Warmonger 0.81.
+
+**Beauty.** Your letters sit under the players on ruled parchment: a folded pixel letter with a red wax seal, the patron's name, its ◇ in wax red and a row of pips that fill as you build; a fulfilled letter gets a FULFILLED stamp that lands with a thud of motion. Rivals show "✉ 2 sealed". When the game ends a banner reads *The seals are broken*, each player's pile pops its "✉ +6◇", the letters open (a broken-seal sprite) and the Chronicle gets a "The seals" section, saying so when the letters decided the game. The print-and-play PDF has fourteen letter cards on parchment with a pixel wax seal, and a rules paragraph. Deeds: **Patron's Favour** (fulfil both) and **Sealed Fate** (win from behind once the seals break).
+
+`tests/cs19-commissions.js` (21 checks): the deal and its evenness, roads with a rival between and broken by a gap, the suit and Ruin letters, banking against the seat handicap, sealed in the score and in a rival's view, the end of a bot game, the Chronicle, the deeds, the Genius's blindness.
+
+**Open questions.**
+- The Dyers' Guild and the Great Estate are still the hard letters (20–23%). Bots don't change course much for 7◇. A human might, and that is worth watching.
+- Deal three, keep two: the draft is the most interesting decision Ticket to Ride has, but the bots need to choose well first.
+- The Warmonger at 0.81 with letters: measure on 1,000+ games before reading anything into it.
+
 ## 28 November 2026 · 1.0-pre, the Lindworm
 
 **Why.** Two folios in a row added cards; both deepen the same game. The moonshot list has carried an *asymmetric boss mode* since the start, and it is the one thing Claudenspiel's genre neighbours do that it never has: a shared threat that changes how a table talks. Semi-cooperative games (Cutthroat Caverns, CO₂, Archipelago) are about the moment the leader has to decide whether to pay for everybody's safety. Claudenspiel already had the parts: Ruins, wards, the race bar, a target. So the dragon is built from them, and it is a mode (off by default), not a rule change.

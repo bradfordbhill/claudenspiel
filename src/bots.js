@@ -119,10 +119,17 @@ var KBots = (function () {
     const T=+st.opts.target||52, lead=oppBest(st,-1), end=st.lastRound?lead:Math.max(T+3,lead); return 1/(1+Math.exp(-(E.wormForecast(st)-end)/4)); }
   function evalState(st0,st,p,strat){ if(strat==='gsim') return gEval(st,p)-gEval(st0,p);
     if(st.worm) return evalState0(st0,st,p,strat) - WORM_W*(wormRisk(st)-wormRisk(st0)); return evalState0(st0,st,p,strat); }
+  // Sealed Commissions (opts.commissions): a bot works toward its own two letters. A fulfilled one is worth its ◇ (paid
+  // when the seals break); one under way, a share that grows with the square of its progress, so the last step counts most.
+  // Rivals' letters are sealed: the Genius credits each with COMM_GUESS◇, what a sealed letter paid on average in self-play.
+  const COMM_W=+(typeof process!=='undefined'&&process.env&&process.env.CS_COMMW!=null?process.env.CS_COMMW:1), COMM_GUESS=2.5;
+  function commEval(st,p){ if(!st.opts.commissions||st.sealsOpen||!COMM_W) return 0; let v=0;
+    for(const c of E.commissionsOf(st,p)) v+= c.sealed?COMM_GUESS : c.done?c.value : 0.6*c.value*(c.have/c.need)*(c.have/c.need);
+    return COMM_W*v; }
   function evalState0(st0,st,p,strat){
     const rem=6, g=profile(st,p);
     // Claudenspiel: SAFETY weighs the bot's own cards at risk of Overwhelm (CS_SAFETY in the simulator; 0 by default).
-    let mine=(tot(st,p)-tot(st0,p)) + 0.5*(E.income(st,p)-E.income(st0,p))*rem/3 + (goal(st,p)-goal(st0,p)) + SAFETY*(danger(st0,p)-danger(st,p));
+    let mine=(tot(st,p)-tot(st0,p)) + 0.5*(E.income(st,p)-E.income(st0,p))*rem/3 + (goal(st,p)-goal(st0,p)) + SAFETY*(danger(st0,p)-danger(st,p)) + (commEval(st,p)-commEval(st0,p));
     if(g&&g.war&&strat!=='warlord') mine+=2*(ruinsBy(st,p)-ruinsBy(st0,p)) + 1*(pressure(st,p)-pressure(st0,p)) + 0.15*((st.players[p].reserve||0)-(st0.players[p].reserve||0));
     if(strat==='warlord') return mine + 3*(ruinsBy(st,p)-ruinsBy(st0,p)) + 1.5*(pressure(st,p)-pressure(st0,p)) + 0.25*((st.players[p].reserve||0)-(st0.players[p].reserve||0))
       - 0.5*(oppSum(st,p,tot)-oppSum(st0,p,tot));
@@ -303,7 +310,7 @@ var KBots = (function () {
     st.players.forEach((pl,q)=>{ if(pl.out) return; const g=profile(st,q);
       // Banking: the player whose turn it is will bank its unspent ● (RACE.bank: whether the Genius counts that).
       const banked=RACE.bank&&q===st.cur&&st.opts.banking&&st.turn&&st.turn.started ? Math.min(E.BANK_MAX,Math.floor((pl.ap||0)/E.BANK_RATE)) : 0;
-      const s=sc[q].total + banked + soon*RACE.goalW*goal(st,q) - RACE.dangerW*danger(st,q) + (g&&g.war?0.5*soon*pressure(st,q):0) + 0.15*(pl.reserve||0);
+      const s=sc[q].total + commEval(st,q) + banked + soon*RACE.goalW*goal(st,q) - RACE.dangerW*danger(st,q) + (g&&g.war?0.5*soon*pressure(st,q):0) + 0.15*(pl.reserve||0);
       // Cards it can play and pay for next turn (its ● per turn plus Reserves): with none, it stalls.
       const cash=E.income(st,q)+(pl.reserve||0), cards=pl.hand.filter(u=>!E.playBlock(st,q,u)&&(+E.rawDef(st,u).cost||0)<=cash).length;
       const pace=(RACE.base*(cards||!RACE.afford?1:RACE.afford)+RACE.perCard*Math.min(cards,RACE.cap)+RACE.perInc*Math.min(E.income(st,q),30))*(pl.meeples>0?1:0.6);
@@ -314,7 +321,7 @@ var KBots = (function () {
   // How the Genius judges a position: 'race' (gEval, its fitted win chance) or 'diff' (the tactician's measure: own ◇ and
   // ● per turn against the strongest rival's). GENIUS.policy plays out its own lines, GENIUS.opp imagines its rivals.
   function diffEval(st,p){ if(st.winner!=null) return st.winner===p?1000:-1000; if(st.worm) return diffEval0(st,p)-2*WORM_W*wormRisk(st); return diffEval0(st,p); }
-  function diffEval0(st,p){ const sc=E.scores(st), v=q=>sc[q].total+E.income(st,q)+goal(st,q);
+  function diffEval0(st,p){ const sc=E.scores(st), v=q=>sc[q].total+E.income(st,q)+goal(st,q)+commEval(st,q);
     let mx=-1e9; st.players.forEach((q,i)=>{ if(i!==p&&!q.out) mx=Math.max(mx,v(i)); }); return v(p)-(mx>-1e9?mx:0); }
   function judge(st,p){ return GENIUS.judge==='diff'?diffEval(st,p):gEval(st,p); }
   function rollout(s,p){ const pol=GENIUS.policy, strats=s.players.map((_,i)=>i===p?pol:GENIUS.opp), stats=newStats(); let g=0;

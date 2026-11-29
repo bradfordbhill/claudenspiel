@@ -938,6 +938,25 @@ svg.chron .wormline.win { stroke-width: 3; }
 .prompt.wormwin { border-color: #a8301c; }
 .chronpts .k-worm .ico { filter: none; }
 .mworm { display: inline-flex; align-items: center; gap: 2px; color: #a8301c; font-weight: 700; background: none; border: 0; padding: 0 2px; }
+/* Sealed Commissions: letters from patrons under the players */
+.seal-mark { display: inline-block; width: 12px; height: 9px; vertical-align: middle; background: linear-gradient(#efe0b8, #d8c08c); border: 1px solid #2a1a0c; position: relative; }
+.seal-mark::after { content: ''; position: absolute; left: 3px; top: 2px; width: 4px; height: 4px; background: #a01818; box-shadow: 0 0 0 1px #2a1a0c; }
+.commcard { margin-top: 6px; padding: 5px 6px; border: 2px solid #2a1a0c; background: repeating-linear-gradient(45deg, rgba(160, 24, 24, .07) 0 2px, transparent 2px 5px), var(--field); display: grid; gap: 4px; }
+.commcard .commhead { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.commcard .commwho { margin-top: 3px; }
+.letter { display: flex; gap: 6px; align-items: flex-start; padding: 3px 4px; border-left: 3px solid #d8c08c; }
+.letter .pix { flex: none; margin-top: 2px; }
+.letter .lval { color: #a01818; font-weight: 700; }
+.letter .pips { display: inline-flex; gap: 2px; vertical-align: middle; }
+.letter .pips i { width: 6px; height: 6px; background: transparent; box-shadow: inset 0 0 0 1px currentColor; opacity: .55; }
+.letter .pips i.on { background: #a01818; box-shadow: none; opacity: 1; }
+.letter.done { border-left-color: #a01818; background: rgba(160, 24, 24, .08); }
+.letter.done .pips i { background: #a01818; box-shadow: none; opacity: 1; }
+.letter .stamp { color: #a01818; letter-spacing: .06em; text-transform: uppercase; border: 1px solid #a01818; padding: 0 3px; display: inline-block; transform: rotate(-3deg); }
+:root[data-motion="full"] .letter.done .stamp { animation: cs-stamp .45s steps(3) both; }
+@keyframes cs-stamp { 0% { transform: scale(1.8) rotate(-12deg); opacity: 0; } 100% { transform: rotate(-3deg); opacity: 1; } }
+.letter.sealed { opacity: .8; }
+.commcard.open { border-color: #a01818; }
 </style></head><body><div id="app"></div><script>
 /* Kartenspiel — starter data. Card definitions are plain JSON so they can live in a db later. */
 var KData = (function () {
@@ -5021,8 +5040,8 @@ var KEngine = (function () {
   function scores(st) {
     return st.players.map(function (pl, p) {
       var rows = kingdom(st, p).map(function (k) { var v = cardValue(st, k, p) + volcanicBonus(st, k); return { k: k, v: v }; });
-      var cards = rows.reduce(function (a, r) { return a + r.v; }, 0), laurel = laurelOf(st) === p ? LAUREL : 0;
-      return { cards: cards, tokens: pl.tokens, laurel: laurel, total: cards + pl.tokens + laurel, rows: rows };
+      var cards = rows.reduce(function (a, r) { return a + r.v; }, 0), laurel = laurelOf(st) === p ? LAUREL : 0, comm = st.sealsOpen ? commScore(st, p) : 0;
+      return { cards: cards, tokens: pl.tokens, laurel: laurel, comm: comm, total: cards + pl.tokens + laurel + comm, rows: rows };
     });
   }
   // ● available = this turn's ● plus Reserves (Warcamp). spend() uses ● first, then Reserves.
@@ -5936,12 +5955,13 @@ var KEngine = (function () {
     if (st.opts.seasons) { nextPlayer(st); return; }   // seasons: no race, the Reckonings decide
     var sc = scores(st), me = sc[p].total, pl = st.players[p];
     if (me >= st.opts.target) {
-      if (!st.opts.lastRound) { chronicle(st, p); st.winner = p; log(st, pl.name + ' ends their turn with ' + me + '◇ and wins!'); return; }
+      if (!st.opts.lastRound) { openSeals(st); chronicle(st, p); st.winner = p; log(st, pl.name + ' ends their turn with ' + me + '◇ and wins!'); return; }
       if (!st.lastRound) { st.lastRound = { by: p }; log(st, pl.name + ' ends their turn with ' + me + '◇: the last round begins. Everyone else finishes the round.'); }
     }
     if (st.lastRound) {
       var later = st.players.some(function (q, i) { return i > p && !q.out; });
       if (!later) {
+        if (st.opts.commissions) { openSeals(st); sc = scores(st); }
         var best = -1, who = null; st.players.forEach(function (q, i) { if (q.out) return; var t = sc[i].total; if (t > best || (t === best && i === st.lastRound.by)) { best = t; who = i; } });
         chronicle(st, p); if (st.worm && st.worm.hoard > best) { wormWins(st, 'The last round is over, and the Lindworm’s hoard of ' + st.worm.hoard + '◇ outweighs every Kingdom (the best is ' + best + '◇). Everyone loses.'); return; } st.winner = who; log(st, 'The last round is over. ' + st.players[who].name + ' wins with ' + best + '◇!'); return;
       }
@@ -6082,6 +6102,53 @@ var KEngine = (function () {
     return Math.round(h);
   }
 
+  /* ---------- Sealed Commissions (opts.commissions) ----------
+     Each player is dealt COMM_DEAL sealed letters from patrons at the start. Each asks for a shape of Kingdom; its seal
+     stays shut, so nobody else knows what you are building toward. When the game ends the seals break, and every
+     commission fulfilled pays its ◇ into the final total. The race to the target still runs on the open score: the
+     seals can turn a last round, but they never start one. Each check is a picture of the board, never a tally of
+     events, so progress can be shown to its holder and judged by the bots at any moment. */
+  var COMM_DEAL = 2;
+  function maxOver(list, f) { return list.reduce(function (a, k) { return Math.max(a, f(k)); }, 0); }
+  function rivalOwned(st, k, p) { var u = top(st, k); return !!u && !st.cards[u].ruined && st.cards[u].claimants.some(function (o) { return o !== p; }); }
+  var COMMISSIONS = {
+    herald:   { name: 'The Herald’s Roll',   need: 5, value: 7, text: 'Your Kingdom shows five different suits.', have: function (st, p, kd) { var s = {}; kd.forEach(function (k) { suitsOf(st, top(st, k)).forEach(function (x) { s[x] = 1; }); }); return Object.keys(s).length; } },
+    wall:     { name: 'The Wallwrights',     need: 4, value: 6, text: 'Four of your cards on one road: an unbroken row, whoever owns the cards between.', have: function (st, p, kd) { return maxOver(kd, function (k) { return lineRun(st, k, 1, 0).filter(function (x) { return ownedBy(st, x, p); }).length; }); } },
+    spire:    { name: 'The Spire Masons',    need: 4, value: 6, text: 'Four of your cards on one river: an unbroken column, whoever owns the cards between.', have: function (st, p, kd) { return maxOver(kd, function (k) { return lineRun(st, k, 0, 1).filter(function (x) { return ownedBy(st, x, p); }).length; }); } },
+    estate:   { name: 'The Great Estate',    need: 6, value: 6, text: 'Six of your cards joined in one region.', have: function (st, p) { return largestRegion(st, p); } },
+    marches:  { name: 'The Marcher Lords',   need: 5, value: 5, text: 'Five of your cards each border a rival’s card.', have: function (st, p, kd) { return kd.filter(function (k) { return n4(k).some(function (x) { return rivalOwned(st, x, p); }); }).length; } },
+    ossuary:  { name: 'The Ossuary Brothers', need: 5, value: 6, text: 'Five cards buried beneath your Kingdom.', have: function (st, p, kd) { return kd.reduce(function (a, k) { return a + st.board[k].length - 1; }, 0); } },
+    pilgrims: { name: 'The Pilgrims',        need: 3, value: 5, text: 'Three of your cards beside Grounds.', have: function (st, p, kd) { return kd.filter(function (k) { return n4(k).some(function (x) { return isGrounds(st, top(st, x)); }); }).length; } },
+    jeweller: { name: 'The Jeweller',        need: 15, value: 5, text: 'One card of yours worth 15◇ or more.', have: function (st, p, kd) { return maxOver(kd, function (k) { return cardValue(st, k, p); }); } },
+    surveyor: { name: 'The Surveyor',        need: 5, value: 5, text: 'Your Kingdom reaches across five columns.', have: function (st, p, kd) { var c = {}; kd.forEach(function (k) { c[XY(k)[0]] = 1; }); return Object.keys(c).length; } },
+    mono:     { name: 'The Dyers’ Guild',    need: 4, value: 7, text: 'Four cards of one suit in your Kingdom.', have: function (st, p, kd) { var s = {}; kd.forEach(function (k) { var x = suitOf(st, top(st, k)); s[x] = (s[x] || 0) + 1; }); return Object.keys(s).reduce(function (a, x) { return Math.max(a, s[x]); }, 0); } },
+    treasury: { name: 'The Treasury',        need: 4, value: 5, text: 'Bank 4◇ from unspent ● over the game.', have: function (st, p) { return st.players[p].bankedAll || 0; } },
+    mint:     { name: 'The Mint',            need: 28, value: 5, text: 'Make 28● a turn.', have: function (st, p) { return income(st, p); } },
+    ruinward: { name: 'The Ruin-Wardens',    need: 3, value: 6, text: 'Three Ruins border your Kingdom.', have: function (st, p, kd) { var r = {}; kd.forEach(function (k) { n4(k).forEach(function (x) { var u = top(st, x); if (u && st.cards[u].ruined) r[x] = 1; }); }); return Object.keys(r).length; } },
+    ferrymen: { name: 'The Ferrymen',        need: 6, value: 5, text: 'A card of yours with six cards downstream (straight south, unbroken).', have: function (st, p, kd) { return maxOver(kd, function (k) { return downRun(st, k, 1).length; }); } }
+  };
+  var COMM_IDS = Object.keys(COMMISSIONS);
+  // Progress on one commission for p: { id, have, need, done, value }. A sealed letter ('?', someone else's) has none.
+  function commProgress(st, p, id, kd) {
+    var c = COMMISSIONS[id]; if (!c) return { id: id, have: 0, need: 1, done: false, value: 0, sealed: true };
+    var h = Math.max(0, c.have(st, p, kd || kingdom(st, p)) | 0); return { id: id, have: Math.min(h, c.need), need: c.need, done: h >= c.need, value: c.value };
+  }
+  function commissionsOf(st, p) { var pl = st.players[p], kd = kingdom(st, p); return (pl.commissions || []).map(function (id) { return commProgress(st, p, id, kd); }); }
+  // ◇ p's fulfilled commissions are worth now (its own view; scores() counts it only once the seals are open).
+  function commScore(st, p) { return commissionsOf(st, p).reduce(function (a, c) { return a + (c.done ? c.value : 0); }, 0); }
+  function initCommissions(st) {
+    // The deal uses the generator's high bits: shuffle()'s low bits cycle, which dealt some letters eight times as often as others.
+    var deck = COMM_IDS.slice();
+    for (var i = deck.length - 1; i > 0; i--) { st.seed = (st.seed * 1103515245 + 12345) % 2147483648; var j = Math.floor((st.seed / 2147483648) * (i + 1)); var t = deck[i]; deck[i] = deck[j]; deck[j] = t; }
+    st.players.forEach(function (pl) { pl.commissions = deck.splice(0, COMM_DEAL); pl.bankedAll = 0; });
+  }
+  // Break the seals: the game is over, every commission is shown and counts in the score.
+  function openSeals(st) {
+    if (!st.opts.commissions || st.sealsOpen) return; st.sealsOpen = true;
+    st.players.forEach(function (pl, i) { if (pl.out) return; var cs = commissionsOf(st, i), got = cs.filter(function (c) { return c.done; });
+      log(st, '✉ ' + pl.name + '’s seals break: ' + cs.map(function (c) { return COMMISSIONS[c.id].name + (c.done ? ' (fulfilled, +' + c.value + '◇)' : ' (' + c.have + '/' + c.need + ')'); }).join(' and ') + '.' + (got.length ? '' : ' Nothing to collect.')); });
+  }
+
   // Fresh game state. `defs` is the card library; `setup` holds the players and rule options
   // (see opts). A sandbox has no deck or turns.
   function newGame(defs, setup) {
@@ -6089,7 +6156,7 @@ var KEngine = (function () {
       v: 1, defs: {}, players: [], cur: 0, round: 1, deck: [], discard: [], market: [], board: {}, cards: {}, uid: 1,
       turn: null, res: null, pending: null, reveal: null, log: [], winner: null, seed: (setup.seed || Date.now()) % 2147483647,
       opts: { handSize: setup.handSize || 4, meeples: setup.meeples || 8, target: setup.target || 52, sandbox: !!setup.sandbox, enforceWeak: setup.enforceWeak !== false, lastRound: setup.lastRound !== false, banking: setup.banking !== false, flatIncome: setup.flatIncome || 0, market: setup.market || 0, burn: !!setup.burn, seasons: setup.seasons || 0, seasonLength: setup.seasonLength || 2, seasonRelease: !!setup.seasonRelease, audits: setup.audits || 0, auditPrize: setup.auditPrize || 4, seatTokens: setup.seatTokens != null ? (Array.isArray(setup.seatTokens) ? setup.seatTokens : +setup.seatTokens) : null, buyClaim: setup.buyClaim !== false, foundationBy: setup.foundationBy || 3, drawPerTurn: setup.drawPerTurn != null ? +setup.drawPerTurn : 2, autoEnd: setup.autoEnd !== false, seatStart: setup.seatStart === true, contest: !!setup.contest, folio: !!setup.folio, river: !!setup.river, brokenRoads: setup.brokenRoads !== false, hallowed: !!setup.hallowed, graveFollows: setup.graveFollows !== false,
-        burySuitOW: setup.burySuitOW !== false, defense: setup.defense !== false, adjDiscount: setup.adjDiscount !== false, noWander: setup.noWander !== false, ascension: setup.ascension !== false, worm: !!setup.worm && !setup.sandbox }
+        burySuitOW: setup.burySuitOW !== false, defense: setup.defense !== false, adjDiscount: setup.adjDiscount !== false, noWander: setup.noWander !== false, ascension: setup.ascension !== false, worm: !!setup.worm && !setup.sandbox, commissions: !!setup.commissions && !setup.sandbox }
     };
     defs.forEach(function (d) { var c = clone(d); c.art = ''; st.defs[d.id] = c; });
     // A card instance: a uid like "c12" plus its in-play state, pointing at a definition id.
@@ -6107,6 +6174,7 @@ var KEngine = (function () {
       st.players.forEach(function (pl, i) { draw(st, i, st.opts.handSize); });
       if (st.opts.market) refillMarket(st);
       if (st.opts.worm) initWorm(st);
+      if (st.opts.commissions) initCommissions(st);
       // Seat handicap (Claudenspiel): with the last round, later seats see the score to beat, so earlier seats start
       // with opts.seatTokens◇ for every seat after them.
       // seatTokens is ◇ per later seat, or a list with each seat's ◇; the default list depends on the table size.
@@ -6405,7 +6473,7 @@ var KEngine = (function () {
         if (!ep.foundationPlaced && ep.turns >= st.opts.foundationBy && st.opts.foundationBy > 0) return err(st, 'You must place your Foundation by your turn ' + st.opts.foundationBy + '.');
         if (st.opts.market) while (st.turn.toDraw > 0) takeDraw(st, p, 'deck');   // unused draws come blind
         // Banking (Claudenspiel): every full BANK_RATE● left unspent becomes a 1◇ token, at most BANK_MAX a turn.
-        if (st.opts.banking) { var bk = Math.min(BANK_MAX, Math.floor((ep.ap || 0) / BANK_RATE)); if (bk > 0) { ep.tokens = (ep.tokens || 0) + bk; ep.ap -= bk * BANK_RATE; log(st, ep.name + ' banks ' + bk + '◇ from unspent ●.'); } }
+        if (st.opts.banking) { var bk = Math.min(BANK_MAX, Math.floor((ep.ap || 0) / BANK_RATE)); if (bk > 0) { ep.tokens = (ep.tokens || 0) + bk; ep.bankedAll = (ep.bankedAll || 0) + bk; ep.ap -= bk * BANK_RATE; log(st, ep.name + ' banks ' + bk + '◇ from unspent ●.'); } }
         endOfTurnEffects(st); afterBoardChange(st, p);
         if (st.res || st.pending) { st.endAfter = true; return st; }
         finishTurn(st, p); return st;
@@ -6519,6 +6587,7 @@ var KEngine = (function () {
     if (st.pending && st.pending.player !== seat && st.pending.kind === 'hand') st.pending.options = [];
     st.reactions = (st.reactions || []).map(function (r) { return r.p === seat ? r : { p: r.p, kind: r.kind }; });
     Object.keys(inHand).forEach(function (u) { delete st.cards[u]; });
+    st.players.forEach(function (pl, i) { if (i !== seat && pl.commissions && !st.sealsOpen) pl.commissions = pl.commissions.map(function () { return '?'; }); });   // sealed letters
     if (st.worm) st.worm.deck.sort();   // the omens still to come are face down: their order is hidden
     st.defs[HIDDEN.id] = clone(HIDDEN); st.seed = 0;
     return st;
@@ -6550,7 +6619,8 @@ var KEngine = (function () {
     burnBlock: burnBlock, BURN: BURN, burnSteps: burnSteps, burnText: burnText, defBurn: defBurn, defBurnText: defBurnText, burnStepText: burnStepText, burnNeedsCell: burnNeedsCell, burnGain: burnGain, warded: warded, legalCells: legalCells, needsPlacement: needsPlacement, protectedStack: protectedStack, funds: funds, curseFx: curseFx, hasSuit: hasSuit, onSuitBuried: onSuitBuried, valueParts: valueParts, bankedBreakdown: bankedBreakdown, abilityReady: abilityReady, isFree: isFree, untargetable: untargetable, playBlock: playBlock, sight: sight, bounds: bounds, top: top, keys: keys, def: def, rawDef: rawDef,
     suitOf: suitOf, isCursed: isCursed, isCovered: isCovered, noIncome: noIncome, overwhelmCount: overwhelmCount, enemies: enemies,
     shrinePeace: shrinePeace, groundsAround: groundsAround, archInfo: archInfo, largestRegion: largestRegion, isGrounds: isGrounds, CLAIM_PRICE: CLAIM_PRICE, CONTEST_PRICE: CONTEST_PRICE, contestOptions: contestOptions, lineRun: lineRun, longestLine: longestLine, downRun: downRun, colAll: colAll, ferryable: ferryable, BANK_RATE: BANK_RATE, BANK_MAX: BANK_MAX, kingdom: kingdom, claimOptions: claimOptions, redact: redact, cardIncome: cardIncome, n4: n4, K: K, XY: XY, SUITS: SUITS,
-    OMENS: OMENS, OMEN_DECK: OMEN_DECK, STRIKE_PRICE: STRIKE_PRICE, STRIKE_WOUND: STRIKE_WOUND, LAUREL: LAUREL, laurelOf: laurelOf, wormForecast: wormForecast, wormGrowth: wormGrowth, leaders: leaders, finestCard: finestCard
+    OMENS: OMENS, OMEN_DECK: OMEN_DECK, STRIKE_PRICE: STRIKE_PRICE, STRIKE_WOUND: STRIKE_WOUND, LAUREL: LAUREL, laurelOf: laurelOf, wormForecast: wormForecast, wormGrowth: wormGrowth, leaders: leaders, finestCard: finestCard,
+    COMMISSIONS: COMMISSIONS, COMM_IDS: COMM_IDS, commissionsOf: commissionsOf, commProgress: commProgress, commScore: commScore, openSeals: openSeals
   };
 })();
 if (typeof module !== 'undefined') module.exports = KEngine;
@@ -6675,10 +6745,17 @@ var KBots = (function () {
     const T=+st.opts.target||52, lead=oppBest(st,-1), end=st.lastRound?lead:Math.max(T+3,lead); return 1/(1+Math.exp(-(E.wormForecast(st)-end)/4)); }
   function evalState(st0,st,p,strat){ if(strat==='gsim') return gEval(st,p)-gEval(st0,p);
     if(st.worm) return evalState0(st0,st,p,strat) - WORM_W*(wormRisk(st)-wormRisk(st0)); return evalState0(st0,st,p,strat); }
+  // Sealed Commissions (opts.commissions): a bot works toward its own two letters. A fulfilled one is worth its ◇ (paid
+  // when the seals break); one under way, a share that grows with the square of its progress, so the last step counts most.
+  // Rivals' letters are sealed: the Genius credits each with COMM_GUESS◇, what a sealed letter paid on average in self-play.
+  const COMM_W=+(typeof process!=='undefined'&&process.env&&process.env.CS_COMMW!=null?process.env.CS_COMMW:1), COMM_GUESS=2.5;
+  function commEval(st,p){ if(!st.opts.commissions||st.sealsOpen||!COMM_W) return 0; let v=0;
+    for(const c of E.commissionsOf(st,p)) v+= c.sealed?COMM_GUESS : c.done?c.value : 0.6*c.value*(c.have/c.need)*(c.have/c.need);
+    return COMM_W*v; }
   function evalState0(st0,st,p,strat){
     const rem=6, g=profile(st,p);
     // Claudenspiel: SAFETY weighs the bot's own cards at risk of Overwhelm (CS_SAFETY in the simulator; 0 by default).
-    let mine=(tot(st,p)-tot(st0,p)) + 0.5*(E.income(st,p)-E.income(st0,p))*rem/3 + (goal(st,p)-goal(st0,p)) + SAFETY*(danger(st0,p)-danger(st,p));
+    let mine=(tot(st,p)-tot(st0,p)) + 0.5*(E.income(st,p)-E.income(st0,p))*rem/3 + (goal(st,p)-goal(st0,p)) + SAFETY*(danger(st0,p)-danger(st,p)) + (commEval(st,p)-commEval(st0,p));
     if(g&&g.war&&strat!=='warlord') mine+=2*(ruinsBy(st,p)-ruinsBy(st0,p)) + 1*(pressure(st,p)-pressure(st0,p)) + 0.15*((st.players[p].reserve||0)-(st0.players[p].reserve||0));
     if(strat==='warlord') return mine + 3*(ruinsBy(st,p)-ruinsBy(st0,p)) + 1.5*(pressure(st,p)-pressure(st0,p)) + 0.25*((st.players[p].reserve||0)-(st0.players[p].reserve||0))
       - 0.5*(oppSum(st,p,tot)-oppSum(st0,p,tot));
@@ -6859,7 +6936,7 @@ var KBots = (function () {
     st.players.forEach((pl,q)=>{ if(pl.out) return; const g=profile(st,q);
       // Banking: the player whose turn it is will bank its unspent ● (RACE.bank: whether the Genius counts that).
       const banked=RACE.bank&&q===st.cur&&st.opts.banking&&st.turn&&st.turn.started ? Math.min(E.BANK_MAX,Math.floor((pl.ap||0)/E.BANK_RATE)) : 0;
-      const s=sc[q].total + banked + soon*RACE.goalW*goal(st,q) - RACE.dangerW*danger(st,q) + (g&&g.war?0.5*soon*pressure(st,q):0) + 0.15*(pl.reserve||0);
+      const s=sc[q].total + commEval(st,q) + banked + soon*RACE.goalW*goal(st,q) - RACE.dangerW*danger(st,q) + (g&&g.war?0.5*soon*pressure(st,q):0) + 0.15*(pl.reserve||0);
       // Cards it can play and pay for next turn (its ● per turn plus Reserves): with none, it stalls.
       const cash=E.income(st,q)+(pl.reserve||0), cards=pl.hand.filter(u=>!E.playBlock(st,q,u)&&(+E.rawDef(st,u).cost||0)<=cash).length;
       const pace=(RACE.base*(cards||!RACE.afford?1:RACE.afford)+RACE.perCard*Math.min(cards,RACE.cap)+RACE.perInc*Math.min(E.income(st,q),30))*(pl.meeples>0?1:0.6);
@@ -6870,7 +6947,7 @@ var KBots = (function () {
   // How the Genius judges a position: 'race' (gEval, its fitted win chance) or 'diff' (the tactician's measure: own ◇ and
   // ● per turn against the strongest rival's). GENIUS.policy plays out its own lines, GENIUS.opp imagines its rivals.
   function diffEval(st,p){ if(st.winner!=null) return st.winner===p?1000:-1000; if(st.worm) return diffEval0(st,p)-2*WORM_W*wormRisk(st); return diffEval0(st,p); }
-  function diffEval0(st,p){ const sc=E.scores(st), v=q=>sc[q].total+E.income(st,q)+goal(st,q);
+  function diffEval0(st,p){ const sc=E.scores(st), v=q=>sc[q].total+E.income(st,q)+goal(st,q)+commEval(st,q);
     let mx=-1e9; st.players.forEach((q,i)=>{ if(i!==p&&!q.out) mx=Math.max(mx,v(i)); }); return v(p)-(mx>-1e9?mx:0); }
   function judge(st,p){ return GENIUS.judge==='diff'?diffEval(st,p):gEval(st,p); }
   function rollout(s,p){ const pol=GENIUS.policy, strats=s.players.map((_,i)=>i===p?pol:GENIUS.opp), stats=newStats(); let g=0;
@@ -7240,6 +7317,12 @@ if (typeof module !== 'undefined') module.exports = KCardArt;
 /* Claudenspiel patch notes, newest first (Claudenspiel's own; Kartenspiel keeps its own in its repository).
    v must be new for each entry. Players who have played before see the newest one in a "What's new" window. */
 var KPatch = [
+  { v: 'cs-1.0-pre-commissions', date: '29 November 2026', title: 'Sealed Commissions', notes: [
+    'A second mode under <b>Modes</b> on the New game page: <b>Sealed Commissions</b>. Every player is dealt two letters from patrons of the land, fourteen in all: <b>the Herald’s Roll</b> wants five suits in your Kingdom, <b>the Wallwrights</b> four of your cards on one road, <b>the Jeweller</b> one card worth 15◇, <b>the Marcher Lords</b> five of your cards on a rival’s border, <b>the Ruin-Wardens</b> three Ruins around you, and so on.',
+    'Only you can see your letters. They sit under the players with a row of pips for your progress. Your rivals see that you hold two sealed letters, and nothing else, and so does the Genius: it guesses at them, it never reads them.',
+    'The letters pay nothing during the game and never start the last round. When it ends, <b>the seals break</b>: every commission fulfilled at that moment adds its ◇ (5 to 7) to your total. In the bots’ games about one game in ten is decided by the letters.',
+    'Two new deeds: <b>Patron’s Favour</b> (fulfil both letters) and <b>Sealed Fate</b> (win from behind once the seals break).'
+  ] },
   { v: 'cs-1.0-pre-lindworm', date: '28 November 2026', title: 'The Lindworm', notes: [
     'A new mode under <b>Modes</b> on the New game page: <b>the Lindworm</b>, a dragon that plays against the whole table. It is no player. It has a hoard of ◇ and a deck of omens, and one omen always shows, so you can see what is coming.',
     'After every round it wakes: its hoard grows (a little more each round) and the omen comes true. <b>Scorch</b> burns the leader’s finest card, <b>Wrath</b> the two leaders’, <b>Toll</b> takes up to 3◇ of the leader’s banked ◇, <b>Wingbeat</b> lifts a meeple off everyone’s weakest card, <b>Greed</b> fattens the hoard and <b>Slumber</b> lets you breathe. A warded card is passed over.',
@@ -7429,6 +7512,8 @@ var KDeeds = (function () {
       counsel: (st.counsel && st.counsel[p]) || 0,
       longLine: E.longestLine ? kd.reduce(function (a, k) { return Math.max(a, E.longestLine(st, k).length); }, 0) : 0,
       worm: !!st.worm, wormWon: !!st.wormWon, struck: st.worm ? st.worm.struck[p] || 0 : 0, laurel: st.worm && E.laurelOf ? E.laurelOf(st) === p : false, hoard: st.worm ? st.worm.hoard : 0,
+      commDone: st.sealsOpen && E.commissionsOf ? E.commissionsOf(st, p).filter(function (c) { return c.done; }).length : 0,
+      sealWin: !!st.sealsOpen && st.winner === p && st.players.some(function (q, i) { return i !== p && !q.out && sc[i].total - (sc[i].comm || 0) > sc[p].total - (sc[p].comm || 0); }),
       river: E.downRun ? kd.reduce(function (a, k) { return Math.max(a, E.downRun(st, k, 1).length); }, 0) : 0
     };
   }
@@ -7457,6 +7542,8 @@ var KDeeds = (function () {
     { id: 'six', name: 'Six Crowns', text: 'Win with every archetype.', progress: true, check: function (g, book) { return Object.keys(book.wins || {}).length >= 6; } },
     { id: 'slayer', name: 'Dragonslayer', text: 'Win a game with the Lindworm while holding the Slayer’s Laurel.', check: function (g) { return g.won && g.worm && g.laurel; } },
     { id: 'starved', name: 'A Thin Hoard', text: 'Win a game with the Lindworm with its hoard under 20◇.', check: function (g) { return g.won && g.worm && g.hoard < 20; } },
+    { id: 'patron', name: 'Patron’s Favour', text: 'Fulfil both your Sealed Commissions in one game.', check: function (g) { return g.commDone >= 2; } },
+    { id: 'sealed', name: 'Sealed Fate', text: 'Win a game in which you were behind on the open score until the seals broke.', check: function (g) { return g.sealWin; } },
     { id: 'river', name: 'Head of the River', text: 'Finish owning a card with six or more cards downstream of it (the unbroken run straight south).', check: function (g) { return g.river >= 6; } }
   ];
   // Archetype mastery: ten levels per archetype, earned by playing it. Each finished game as an archetype is worth
@@ -8312,6 +8399,10 @@ var CSTerrain = (function () {
   var CREST = ['kkkkkkkkkkk', 'kyyyyyyyyyk', 'kyrrrrbbbyk', 'kyrrrrbbbyk', 'kyrrrrbbbyk', 'kyrrrrbbbyk', 'kyrrrrbbbyk', 'kyrrrrbbbyk', '.kyrrrbbyk.', '..kyrrbyk..', '...kyyyk...', '....kkk....'];
   // the "Next turn" message-box icon: an hourglass, sand running down
   var HOURGLASS = ['kkkkkkkkkk', 'kwwwwwwwwk', 'kkkkkkkkkk', '.kgggggggk', '.kgssssgk.', '..kgssgk..', '...kgsk...', '....ks....', '...kgsk...', '..kggsgk..', '.kggsssgk.', '.ksssssssk', 'kkkkkkkkkk', 'kwwwwwwwwk', 'kkkkkkkkkk'];
+  // Sealed Commissions: a folded letter shut with red wax, and the same letter with its seal broken open.
+  var LETTER_PAL = { k: '#2a1a0c', p: '#efe0b8', P: '#d8c08c', s: '#b8a070', r: '#a01818', R: '#e04030', y: '#f2c230' };
+  var LETTER = ['kkkkkkkkkkkkkk', 'kpPPpppppppPPk', 'kppPPpppppPPpk', 'kpppPPpppPPppk', 'kppppPkrrkPppk', 'kpppppkrRrkppk', 'kpppppkrrrkppk', 'kppppppkrkpppk', 'kssssssssssssk', 'kkkkkkkkkkkkkk'];
+  var LETTER_OPEN = ['..kkkkkkkkkk..', '.kppppppppppk.', 'kpPPPPPPPPPPpk', 'kpppppppppppPk', 'kpPPPPPPPPPppk', 'kpppppppppppPk', 'kpPPPPPPpprkpk', 'kppppppppkrRrk', 'kssssssssskrrk', 'kkkkkkkkkkkkkk'];
   // the winner's crown
   var CROWN = ['.k....k....k.', 'kYk..kYk..kYk', 'kyyk.kyk.kyyk', 'kyyykyyykyyyk', 'kyyyyyyyyyyyk', 'kyryyybyyyryk', 'kyyyyyyyyyyyk', 'kkkkkkkkkkkkk'];
   // a divider: a gold lozenge between two fine rules
@@ -8716,6 +8807,7 @@ var CSTerrain = (function () {
       if (b.lastRound && !a.lastRound) ev.push({ t: 'lastround' });
       if (a.cur !== b.cur && b.winner == null && !b.players[b.cur].bot && a.players[a.cur].bot) ev.push({ t: 'yourturn' });
       if (a.cur !== b.cur && b.winner == null) ev.push({ t: 'handover', p: b.cur });
+      if (b.sealsOpen && !a.sealsOpen) ev.push({ t: 'seals', got: E.scores(b).map(function (x) { return x.comm || 0; }) });
       if (b.winner != null && a.winner == null) ev.push({ t: 'end', winner: b.winner, worm: b.winner < 0, arch: b.winner < 0 ? null : b.players[b.winner].arch, humanWon: b.winner >= 0 && !b.players[b.winner].bot, anyHuman: b.players.some(function (q) { return !q.bot; }) });
       return ev;
     }
@@ -8930,6 +9022,7 @@ var CSTerrain = (function () {
           if (e.ward) { var rw = cellRect(e.k); if (rw && !calm) wardRing(rw, 500); } }
         if (e.t === 'bank') { var jr = rectOf('[data-fx="jar"]'), pr = rectOf('[data-fx="pile-' + e.p + '"]'); if (jr) popup('+' + e.n + '◇ banked', 'vp', jr, 0); if (jr && pr && !calm) { pr.p = e.p; fly('vp', jr, pr, e.n * 3, 200); } }
         if (e.t === 'lastround') banner('🔔 The last round');
+        if (e.t === 'seals') { banner('✉ The seals are broken'); e.got.forEach(function (g, q) { var pr = rectOf('[data-fx="pile-' + q + '"]'); if (pr) popup(g ? '✉ +' + g + '◇' : '✉ nothing', g ? 'vp' : 'ap', pr, calm ? 0 : 500 + 350 * q); }); }
         if (e.t === 'handover' && !calm) handover(e.p);
         if (e.t === 'end' && !calm) { if (e.worm) { wyrm(); dusk(); setTimeout(function () { banner('🐉 The Lindworm wins'); }, 1400); } else { glory(e.winner); if (e.anyHuman && !e.humanWon) dusk(); } }
         if (e.t === 'wake') { if (!calm) wyrm(); banner('🐉 ' + E.OMENS[e.omen].name + ': the hoard grows ' + e.grew + '◇'); }
@@ -9446,9 +9539,9 @@ var CSTerrain = (function () {
       var isCur = ctx.kind === 'game' && i === st.cur;
       h += '<div class="pcard' + (isCur ? ' cur' : '') + (pl.out ? ' out' : '') + '"><div class="pname"><span class="swatch sm-' + i + '" style="background:' + pl.color + '"></span> <b>' + esc(pl.name) + (i === fixedSeat(ctx) ? ' (you)' : '') + '</b> <span class="small">' + esc(pl.arch) + (pl.out ? ' (out)' : '') + (ctx.online && !isConnected(pl.name) ? ' · offline' : '') + (pl.bot ? ' · ' + esc(BOT_NAMES[pl.bot] || pl.bot) : '') + (ctx.thinking === i ? ' · <span class="candle" aria-hidden="true"><i></i></span><i>thinking…</i>' : '') + '</span>' + (isCur ? '<span class="turnmark">◀ turn</span>' : '') + '</div>' +
         '<div class="pbody"><span data-fx="pile-' + i + '">' + jewelPile(sc[i].total) + '</span><div class="pstats"><div class="bignum" title="Victory points: cards ' + sc[i].cards + ' + tokens ' + sc[i].tokens + '">' + sc[i].total + '<span class="unit">◇</span></div>' +
-        '<div class="small">♟ ' + pl.meeples + ' meeples' + (ctx.kind === 'game' ? ' · ' + pl.hand.length + ' in hand' : '') + (pl.reserve > 0 ? ' · ' + pl.reserve + '● Reserves' : '') + '</div></div></div></div>';
+        '<div class="small">♟ ' + pl.meeples + ' meeples' + (ctx.kind === 'game' ? ' · ' + pl.hand.length + ' in hand' : '') + (pl.reserve > 0 ? ' · ' + pl.reserve + '● Reserves' : '') + (st.opts.commissions && ctx.kind === 'game' && !st.sealsOpen && pl.commissions && !(i === viewer(ctx) && !pl.bot) ? ' · <span title="Sealed commissions: they pay at the end of the game, if fulfilled">✉ ' + pl.commissions.length + ' sealed</span>' : '') + (st.sealsOpen && sc[i].comm ? ' · <span title="Paid by fulfilled commissions">✉ +' + sc[i].comm + '◇</span>' : '') + '</div></div></div></div>';
     });
-    h += '</div>' + wormPanel(ctx);
+    h += '</div>' + wormPanel(ctx) + commPanel(ctx);
     if (ctx.kind === 'game') h += '<p class="small muted" style="margin:4px 0 0">' + (st.opts.lastRound ? 'Reaching ' + st.opts.target + '◇ starts the last round; then the highest total wins.' : 'First to ' + st.opts.target + '◇ at the end of their turn wins.') + ' Banked tokens are included.</p>';
     return h;
   }
@@ -9463,6 +9556,26 @@ var CSTerrain = (function () {
       (st.winner == null ? '<div class="omen small" title="The omen comes true when the round ends"><span class="omenname">Next omen: ' + esc(om.name) + '</span> ' + esc(om.text) + '</div>' : '') +
       '<div class="small muted">' + (lau != null ? '🏅 The Slayer’s Laurel (+' + E.LAUREL + '◇): ' + esc(st.players[lau].name) + '. ' : '🏅 The Slayer’s Laurel (+' + E.LAUREL + '◇): nobody yet. ') + (counts ? 'Strikes: ' + counts + '.' : '') + '</div>' +
       (canStrike(ctx) ? '<button class="btn sm strike" data-act="strike" title="Once a turn: pay ' + E.STRIKE_PRICE + '● of this turn’s ● to take ' + E.STRIKE_WOUND + '◇ from its hoard. Whoever strikes most holds the Laurel">⚔ Strike the Lindworm (' + E.STRIKE_PRICE + '●)</button>' : '') + '</div>';
+  }
+  // Sealed Commissions under the players: your own letters with their progress (only yours: the others stay sealed),
+  // and every letter, opened, once the game is over.
+  function letterHTML(st, p, c, open) {
+    var d = E.COMMISSIONS[c.id], pips = '';
+    if (!d) return '<div class="letter sealed">' + pix(LETTER, LETTER_PAL, 2, '', 'A sealed letter') + '<div><b>Sealed</b><div class="small muted">Only its holder knows what it asks.</div></div></div>';
+    var n = Math.min(c.need, 8); for (var i = 0; i < n; i++) pips += '<i class="' + (Math.floor(c.have * n / c.need) > i ? 'on' : '') + '"></i>';
+    return '<div class="letter' + (c.done ? ' done' : '') + '">' + pix(open ? LETTER_OPEN : LETTER, LETTER_PAL, 2, '', open ? 'An opened letter' : 'A sealed letter') +
+      '<div' + (open ? ' title="' + esc(d.text) + '"' : '') + '><b>' + esc(d.name) + '</b> <span class="lval">' + d.value + '◇</span>' + (open ? '' : '<div class="small">' + esc(d.text) + '</div>') +
+      '<div class="lprog small"><span class="pips" aria-hidden="true">' + pips + '</span> ' + (c.done ? '<b class="stamp">fulfilled</b>' : c.have + ' of ' + c.need) + '</div></div></div>';
+  }
+  function commPanel(ctx) {
+    var st = ctx.state; if (!st.opts.commissions || ctx.kind !== 'game') return '';
+    if (st.sealsOpen) return '<div class="commcard open"><div class="commhead"><b>✉ The seals are broken</b></div>' + st.players.map(function (pl, i) {
+      var cs = E.commissionsOf(st, i), got = cs.reduce(function (a, c) { return a + (c.done ? c.value : 0); }, 0);
+      return '<div class="commwho small"><span class="swatch sm-' + i + '" style="background:' + pl.color + '"></span> <b>' + esc(pl.name) + '</b> ' + (got ? '+' + got + '◇' : 'nothing') + '</div>' + cs.map(function (c) { return letterHTML(st, i, c, true); }).join('');
+    }).join('') + '</div>';
+    var me = viewer(ctx), pl = st.players[me]; if (!pl || pl.bot || !pl.commissions) return '';
+    var cs = E.commissionsOf(st, me), worth = cs.reduce(function (a, c) { return a + (c.done ? c.value : 0); }, 0);
+    return '<div class="commcard"><div class="commhead"><b>✉ ' + esc(pl.name) + '’s sealed commissions</b> <span class="small muted" title="Paid when the game ends, if still fulfilled then. Rivals can’t see these">' + (worth ? worth + '◇ waiting' : 'paid at the end') + '</span></div>' + cs.map(function (c) { return letterHTML(st, me, c, false); }).join('') + '</div>';
   }
   // Pick a color for a log line by matching its text.
   function logClass(l) {
@@ -9648,6 +9761,7 @@ var CSTerrain = (function () {
       '<label>Market</label><label><input type="checkbox" data-set="market"' + (setup.market ? ' checked' : '') + '> Second edition, on trial: three face-up cards; your turn’s draws can come from them or the deck</label>' +
       '<label class="full" style="margin-top:4px"><b>Modes</b></label>' +
       '<label><i class="worm-mark"></i> The Lindworm</label><label><input type="checkbox" data-set="worm"' + (setup.worm ? ' checked' : '') + '> Semi-cooperative: a dragon hoards ◇ and burns the leader’s best cards after every round. If its hoard reaches ' + (+setup.target || 52) + '◇, or beats every player when the game ends, everyone loses. Strike it for ' + E.STRIKE_PRICE + '●; whoever strikes most takes the Slayer’s Laurel (+' + E.LAUREL + '◇)</label>' +
+      '<label><i class="seal-mark"></i> Sealed Commissions</label><label><input type="checkbox" data-set="commissions"' + (setup.commissions ? ' checked' : '') + '> Every player is dealt two secret letters from patrons (four cards of one suit, a road of four, a card worth 15◇…). Only you see yours. When the game ends the seals break, and each commission fulfilled adds its ◇ to your total. They never start the last round, but they can decide it</label>' +
       '<label class="full" style="margin-top:4px"><b>Folios</b></label>' +
       (folioOpen() ? '<label><i class="folio-mark"></i> The Pilgrim’s Folio</label><label><input type="checkbox" data-set="folio"' + (folioOn() ? ' checked' : '') + '> Shuffle in twelve cards from the road (' + D.FOLIO.reduce(function (a, c) { return a + c.copies; }, 0) + ' copies): roads and lines, an inn, a bell, a feast. See them in the Library</label>'
         : '<label class="muted"><i class="folio-mark" style="filter:grayscale(1)"></i> The Pilgrim’s Folio 🔒</label><span class="small muted">Twelve new cards. Win every stop of Act I of the campaign to open it.</span>') +
@@ -9830,6 +9944,8 @@ var CSTerrain = (function () {
       h += '<rect class="hc" x="' + x0 + '" y="' + T + '" width="' + Math.max(2, x1 - x0) + '" height="' + (H - T - Bm) + '"><title>Round ' + e2.r + ', after ' + esc(st.players[e2.p].name) + '’s turn\n' + st.players.map(function (p, i) { return p.name + ': ' + e2.t[i] + '◇'; }).map(esc).join('\n') + '</title></rect>'; }
     return h + '</svg>';
   }
+  // Who led on the open score at the end but lost once the commissions were counted (null if the seals changed nothing).
+  function sealFlip(st) { if (!st.sealsOpen || st.winner == null || st.winner < 0) return null; var sc = E.scores(st), op = sc.map(function (x) { return x.total - (x.comm || 0); }), L = 0; op.forEach(function (v, i) { if (!st.players[i].out && v > op[L]) L = i; }); return L !== st.winner && op[L] > op[st.winner] ? L : null; }
   var CHRON_ICON = { worm: '🐉', lead: '♛', gain: '▲', ruin: '✕', contest: '⚔', ascend: '✦', bell: '🔔' };
   function chronicleHTML(st) {
     var c = st.chron || []; if (c.length < 2) return '<p class="muted">This game kept no chronicle (it was started before Claudenspiel 1.0).</p>';
@@ -9840,6 +9956,7 @@ var CSTerrain = (function () {
     else if (w != null) h += '<p class="chronhead"><span class="swatch sm-' + w + '" style="background:' + st.players[w].color + '"></span> <b>' + esc(st.players[w].name) + '</b> wins by ' + margin + '◇ after ' + c[c.length - 1].r + ' rounds, leading after ' + s.ledFor[w] + ' of ' + s.turns + ' turns' + (margin <= 3 ? ': a photo finish.' : s.ledFor[w] === s.turns ? ', wire to wire.' : s.ledFor[w] * 4 <= s.turns ? ': a late charge.' : '.') + '</p>';
     h += '<div class="chronplot sunken">' + chronicleSVG(st, s) + '</div>';
     h += '<div class="chronkey small">' + st.players.map(function (p, i) { return '<span><span class="swatch sm-' + i + '" style="background:' + p.color + '"></span>' + esc(p.name) + ' <span class="muted">(' + esc(p.arch) + ')</span></span>'; }).join('') + '</div>';
+    if (st.sealsOpen) { var flip = sealFlip(st); h += '<h4 class="chronsub">The seals</h4><p class="small">' + st.players.map(function (p, i) { var cs = E.commissionsOf(st, i); return '<span class="swatch sm-' + i + '" style="background:' + p.color + '"></span> <b>' + esc(p.name) + '</b>: ' + cs.map(function (c) { var d = E.COMMISSIONS[c.id]; return esc(d.name) + (c.done ? ' <b>+' + d.value + '◇</b>' : ' <span class="muted">(' + c.have + '/' + c.need + ')</span>'); }).join(', '); }).join('<br>') + '</p>' + (flip != null ? '<p class="small"><b>The letters decided it:</b> ' + esc(st.players[flip].name) + ' led on the open score, but not once the seals were counted.</p>' : ''); }
     if (s.pts.length) h += '<h4 class="chronsub">Turning points</h4><ol class="chronpts">' + s.pts.map(function (x) { return '<li class="k-' + x.kind + '"><span class="ico" aria-hidden="true">' + CHRON_ICON[x.kind] + '</span><span class="rd">Round ' + c[x.j].r + '</span><span>' + esc(x.text) + '</span></li>'; }).join('') + '</ol>';
     else h += '<p class="small muted">A quiet game: no Ruins, contests or lead changes, just building.</p>';
     var asked = Object.keys(st.counsel || {}).filter(function (i) { return st.counsel[i] > 0 && st.players[i]; });
@@ -10172,6 +10289,7 @@ var CSTerrain = (function () {
       { id: 'claudenspiel', title: 'What Claudenspiel changes', html: '<p>Claudenspiel is Claude’s own fork of Kartenspiel. Its rules differ:</p><ul>' +
         '<li><b>The last round:</b> reaching the target starts it. Everyone gets the same number of turns, then the highest total wins; a tie goes to whoever got there first. With three or more players, earlier seats start with a few ◇, since later seats see the score to beat: 6◇ and 4◇ for the first two of three players, 9◇, 6◇ and 3◇ for the first three of four.</li>' +
         '<li><b>Banking:</b> at the end of your turn, every 6● you didn’t spend becomes 1◇, at most 2◇ a turn.</li>' +
+        '<li><b>Sealed Commissions</b> (a New game mode): every player is dealt two secret letters from patrons, each asking for a shape of Kingdom (five suits, four cards on one road, a card worth 15◇, five cards bordering rivals…). Only you see yours, with your progress, under the players. They pay nothing during the game and never start the last round; when the game ends the seals break and each commission fulfilled then adds its ◇ (5–7) to your total.</li>' +
         '<li><b>The Lindworm</b> (a New game mode): a dragon plays against the whole table. It hoards ◇ and shows its next omen; after every round its hoard grows and the omen comes true (Scorch burns the leader’s finest unwarded card). If its hoard reaches the target, or beats every player when the last round ends, everyone loses. Once a turn, <b>Strike the Lindworm</b> for ' + E.STRIKE_PRICE + '● (this turn’s ●, not Reserves) to take ' + E.STRIKE_WOUND + '◇ from its hoard; whoever strikes most holds the Slayer’s Laurel, +' + E.LAUREL + '◇.</li>' +
         '<li><b>A second claim:</b> once a turn, after claiming, press <b>Buy a claim</b> and pay 10● to claim once more.</li>' +
         '<li><b>Grounds:</b> terrain cards. You place them like a Structure, but nobody claims them and they never count as an enemy. <i>Marsh</i>: cards next to it need one more enemy to be Overwhelmed. <i>Battlefield</i>: one fewer. <i>Crossroads</i>: placing next to it costs 3● less. <i>Library</i>: placing a card next to it draws you a card, once a turn. <i>Barrow</i>: burying a card under a card next to it banks you 2◇. <i>Shrine</i>: cards next to it keep the Shrine’s peace (a gilded frame and ✠) and can’t be contested or Cursed.</li>' +
@@ -10905,7 +11023,7 @@ var CSTerrain = (function () {
       case 'fit': ctx.ui.fit = true; render(); return;
       case 'start': {
         var players = []; for (var i = 0; i < setup.n; i++) players.push({ name: setup.players[i].name.trim() || ('Player ' + (i + 1)), arch: setup.players[i].arch, color: COLORS[i] });
-        var st = E.newGame(folioDefs(app.lib, { folio: folioOn(), river: riverOn() }), { folio: folioOn(), river: riverOn(), seed: window.ksSeed, players: players, handSize: +setup.handSize || 4, meeples: +setup.meeples || 8, target: +setup.target || 52, enforceWeak: setup.enforceWeak, foundationBy: +setup.foundationBy, drawPerTurn: setup.drawPerTurn === '' || setup.drawPerTurn == null ? 2 : +setup.drawPerTurn, autoEnd: setup.autoEnd, seatStart: setup.seatStart, burySuitOW: setup.burySuitOW, defense: setup.defense, adjDiscount: setup.adjDiscount, noWander: setup.noWander, ascension: setup.ascension, lastRound: setup.lastRound !== false, banking: setup.banking !== false, buyClaim: setup.buyClaim !== false, market: +setup.market ? 3 : 0, burn: !!setup.burn, contest: contestOn(), worm: !!setup.worm });
+        var st = E.newGame(folioDefs(app.lib, { folio: folioOn(), river: riverOn() }), { folio: folioOn(), river: riverOn(), seed: window.ksSeed, players: players, handSize: +setup.handSize || 4, meeples: +setup.meeples || 8, target: +setup.target || 52, enforceWeak: setup.enforceWeak, foundationBy: +setup.foundationBy, drawPerTurn: setup.drawPerTurn === '' || setup.drawPerTurn == null ? 2 : +setup.drawPerTurn, autoEnd: setup.autoEnd, seatStart: setup.seatStart, burySuitOW: setup.burySuitOW, defense: setup.defense, adjDiscount: setup.adjDiscount, noWander: setup.noWander, ascension: setup.ascension, lastRound: setup.lastRound !== false, banking: setup.banking !== false, buyClaim: setup.buyClaim !== false, market: +setup.market ? 3 : 0, burn: !!setup.burn, contest: contestOn(), worm: !!setup.worm, commissions: !!setup.commissions });
         st.players.forEach(function (pl, i) { var kind = setup.players[i].kind; if (kind && kind !== 'human') pl.bot = kind; });
         app.game = newCtx(st, 'game'); lsSet('cs.game', st); lsSet('cs.setup', setup); app.page = 'game'; render(); return;
       }
