@@ -133,8 +133,10 @@ var KEngine = (function () {
   }
   function isRent(st, k) { var u = top(st, k); return !!u && active(st, k) && +((def(st, u).mods || {}).rent || 0) > 0; }
   // City Wall: a card is behind the wall when an active City Wall next to it shares an owner with it.
+  // A Billet (mods.billet) is warded too while it stands beside a rival's Rent card: the landlord's watch keeps its tenants.
   function walled(st, k) {
     var u = top(st, k); if (!u || st.cards[u].ruined) return false; var cl = st.cards[u].claimants; if (!cl.length || (def(st, u).mods || {}).wall) return false;
+    if ((def(st, u).mods || {}).billet && !isCovered(st, k) && cl.some(function (o) { return rentsAt(st, k, o).length > 0; })) return true;
     return n4(k).some(function (x) { if (!active(st, x)) return false; var w = top(st, x); return !!(def(st, w).mods || {}).wall && st.cards[w].claimants.some(function (o) { return cl.indexOf(o) >= 0; }); });
   }
 
@@ -186,8 +188,17 @@ var KEngine = (function () {
   // Full ◇ value of the card at k for player p: base value, Ascension and permanent bonuses, then halving Curses.
   function cardValue(st, k, p) {
     var u0 = top(st, k), v = cardValue0(st, k, p) + (u0 && st.cards[u0].ascended && !st.cards[u0].ruined ? 8 : 0) + (u0 && !st.cards[u0].ruined ? st.cards[u0].vpBonus || 0 : 0);
+    v += tenantBonus(st, k, p);
     for (var h = curseFx(st, k, 'halveValue'); h > 0; h--) v = Math.floor(v / 2);
     return v;
+  }
+  // The City Folio. Tenant N: N◇ for every ● of Rent that rivals' claimed, active Rent cards next to it charge, up to
+  // TENANT_MAX. The dearer the square, the more the tenant makes of it.
+  var TENANT_MAX = 10;
+  function tenantBonus(st, k, p) {
+    var u = top(st, k); if (!u || st.cards[u].ruined || isCovered(st, k)) return 0;
+    var t = +((def(st, u).mods || {}).tenant || 0); if (!(t > 0)) return 0;
+    return Math.min(TENANT_MAX, t * rentsAt(st, k, p).reduce(function (a, r) { return a + r.rent; }, 0));
   }
   // Base ◇ value from the card's `score` rule. Each `kind` is one scoring formula;
   // the card builder's labels for them are SCORE_KINDS in ui.js.
@@ -1106,6 +1117,7 @@ var KEngine = (function () {
       else if (s.of === 'board') cnt = keys(st).filter(function (x) { var t = top(st, x); return !st.cards[t].ruined && hasSuit(st, t, s.suit); }).length;
       else if (s.of === 'region') cnt = regionCells(st, p).length;
       else if (s.of === 'rentBoard') cnt = keys(st).filter(function (x) { return isRent(st, x) && st.cards[top(st, x)].claimants.length; }).length;   // Tavern Row
+      else if (s.of === 'rentHere') cnt = res.srcKey ? rentsAt(st, res.srcKey, p).length : 0;   // Scriveners' Lodging: rivals' Rent cards next to it
       else if (s.of === 'rentMine') cnt = kingdom(st, p).filter(function (x) { return isRent(st, x); }).length;   // The Notary
       else if (s.of === 'border') { var kb = kingdom(st, p), seen = {}; kb.forEach(function (k) { n4(k).forEach(function (x) { var t = top(st, x); if (t && kb.indexOf(x) < 0 && !st.cards[t].ruined && st.cards[t].claimants.some(function (o) { return o !== p; })) seen[x] = 1; }); }); cnt = Object.keys(seen).length; }   // Bridge Toll
       var amt = (+s.base || 0) + (+s.n || 1) * Math.floor(cnt / (+s.per || 1)); if (s.max) amt = Math.min(+s.max, amt);
@@ -1535,6 +1547,12 @@ var KEngine = (function () {
         log(st, pl.name + ' plays ' + d.name + ' at ' + a.k + ' for ' + cost + '●.');
         if (!st.opts.sandbox) rentsAt(st, a.k, p).forEach(function (r) { r.owners.forEach(function (o) { bank(st, o, 1, r.u); }); st.rentPaid = (st.rentPaid || 0) + r.rent;
           log(st, pl.name + ' pays ' + r.rent + '● Rent to ' + rawDef(st, r.u).name + ': ' + r.owners.map(function (o) { return st.players[o].name; }).join(' and ') + ' bank' + (r.owners.length > 1 ? '' : 's') + ' 1◇.'); });
+        // The City Folio: signing the lease. A Tenant placed beside a rival's Rent card claims itself (a meeple, not the turn's claim).
+        if (!st.opts.sandbox && +((d.mods || {}).tenant || 0) > 0 && rentsAt(st, a.k, p).length && pl.meeples > 0) {
+          st.cards[uid].claimants = [p]; pl.meeples--; st.turn.leased = (st.turn.leased || 0) + 1; st.leases = (st.leases || 0) + 1;
+          log(st, pl.name + ' signs the lease: ' + d.name + ' claims itself.');
+          var linc = cardIncome(st, a.k); if (linc && !st.turn.paid[uid]) { pl.ap += linc; log(st, d.name + ' produces ' + linc + '● right away.'); } st.turn.paid[uid] = 1;
+        }
         if (d.type === 'Foundation') {
           st.cards[uid].claimants = [p]; st.cards[uid].fixed = true; pl.foundationPlaced = true;
           if (!st.opts.sandbox) { pl.ap += +d.income || 0; st.turn.paid[uid] = 1; log(st, d.name + ' produces ' + d.income + '● right away.'); }
@@ -1872,8 +1890,10 @@ var KEngine = (function () {
 
   function contestOptions(st, p) {
     if (!st.opts.contest || !st.turn || !st.turn.started || st.turn.contested || !st.turn.lastKey || st.players[p].meeples <= 0 || (st.players[p].ap || 0) < CONTEST_PRICE) return [];
+    var lu = top(st, st.turn.lastKey), lm = lu ? def(st, lu).mods || {} : {};
     return n4(st.turn.lastKey).filter(function (k) {
-      var u = top(st, k); if (!u) return false; var c = st.cards[u];
+      var u = top(st, k); if (!u) return false; var c = st.cards[u], m = def(st, u).mods || {};
+      if ((lm.tenant && +m.rent > 0) || (+lm.rent > 0 && m.tenant)) return false;   // the City Folio's lease: a tenant and its landlord never contest each other
       return !c.ruined && !unclaimable(st, u) && !isCovered(st, k) && c.claimants.length === 1 && c.claimants[0] !== p && !c.fixed && !c.ascended && !hallowed(st, k) && !shrinePeace(st, k) && !warded(st, k);
     });
   }
@@ -1896,7 +1916,7 @@ var KEngine = (function () {
     burnBlock: burnBlock, BURN: BURN, burnSteps: burnSteps, burnText: burnText, defBurn: defBurn, defBurnText: defBurnText, burnStepText: burnStepText, burnNeedsCell: burnNeedsCell, burnGain: burnGain, warded: warded, legalCells: legalCells, needsPlacement: needsPlacement, protectedStack: protectedStack, funds: funds, curseFx: curseFx, hasSuit: hasSuit, onSuitBuried: onSuitBuried, valueParts: valueParts, bankedBreakdown: bankedBreakdown, abilityReady: abilityReady, isFree: isFree, untargetable: untargetable, playBlock: playBlock, sight: sight, bounds: bounds, top: top, keys: keys, def: def, rawDef: rawDef,
     suitOf: suitOf, isCursed: isCursed, isCovered: isCovered, noIncome: noIncome, overwhelmCount: overwhelmCount, enemies: enemies,
     shrinePeace: shrinePeace, groundsAround: groundsAround, archInfo: archInfo, largestRegion: largestRegion, isGrounds: isGrounds, CLAIM_PRICE: CLAIM_PRICE, CONTEST_PRICE: CONTEST_PRICE, contestOptions: contestOptions, lineRun: lineRun, longestLine: longestLine, downRun: downRun, colAll: colAll, ferryable: ferryable, BANK_RATE: BANK_RATE, BANK_MAX: BANK_MAX, kingdom: kingdom, claimOptions: claimOptions, redact: redact, cardIncome: cardIncome, n4: n4, K: K, XY: XY, SUITS: SUITS,
-    OMENS: OMENS, OMEN_DECK: OMEN_DECK, STRIKE_PRICE: STRIKE_PRICE, STRIKE_WOUND: STRIKE_WOUND, LAUREL: LAUREL, laurelOf: laurelOf, wormForecast: wormForecast, wormGrowth: wormGrowth, leaders: leaders, finestCard: finestCard, rentsAt: rentsAt, isRent: isRent, walled: walled,
+    OMENS: OMENS, OMEN_DECK: OMEN_DECK, STRIKE_PRICE: STRIKE_PRICE, STRIKE_WOUND: STRIKE_WOUND, LAUREL: LAUREL, laurelOf: laurelOf, wormForecast: wormForecast, wormGrowth: wormGrowth, leaders: leaders, finestCard: finestCard, rentsAt: rentsAt, isRent: isRent, tenantBonus: tenantBonus, walled: walled,
     COMMISSIONS: COMMISSIONS, COMM_IDS: COMM_IDS, commissionsOf: commissionsOf, commProgress: commProgress, commScore: commScore, openSeals: openSeals
   };
 })();

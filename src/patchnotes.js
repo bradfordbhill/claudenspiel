@@ -1,6 +1,11 @@
 /* Claudenspiel patch notes, newest first (Claudenspiel's own; Kartenspiel keeps its own in its repository).
    v must be new for each entry. Players who have played before see the newest one in a "What's new" window. */
 var KPatch = [
+  { v: 'cs-1.0-pre-tenants', date: '30 November 2026', title: 'Tenants in the City', notes: [
+    'The City Folio grows to eighteen cards: six <b>tenants</b>, one a suit. Rent kept rivals away; a tenant wants to stand right beside it. <b>Tenant N</b> scores N◇ for every ● of Rent its rival neighbours charge (up to 10◇): the dearer the square, the better.',
+    'Place a tenant beside a rival’s Rent card and it <b>signs the lease</b>: it claims itself with a meeple, and you still have your claim. A tenant and its landlords can’t contest each other.',
+    '<b>Pie Stall</b> (Tenant 2, 3●), <b>Journeymen’s Lodge</b> (Tenant 2), <b>Window Box</b> (Tenant 1, and the Leaf around it), <b>Almshouse</b> (Tenant 1, and your buried cards), <b>Scriveners’ Lodging</b> (Tenant 1, draws a card per landlord when placed) and the <b>Garrison Billet</b> (Tenant 1, warded while it stands beside a rival’s Rent card: the Bailiff can’t touch it).'
+  ] },
   { v: 'cs-1.0-pre-city', date: '29 November 2026', title: 'The City Folio', notes: [
     'Win every quarter of Act III of the campaign and <b>the City Folio</b> opens: twelve new cards from the city at dawn, two a suit, marked with a little pixel gate. Switch it on under <b>Folios</b> on the New game page.',
     'Its word is <b>Rent</b>. A rival who places a card next to a claimed Rent card pays its Rent in ● on top of the cost, and the owner banks 1◇. The space shows the higher price before you place. <b>Market Hall</b>, <b>Counting House</b>, <b>Debtors’ Prison</b>, <b>Physic Garden</b> and <b>Paupers’ Field</b> all charge Rent, and each scores something different about its neighbours.',

@@ -4738,7 +4738,7 @@ var KData = (function () {
   if (typeof process !== 'undefined' && process.env && process.env.RIVER_DROP) RIVER = RIVER.filter(function (d) { return process.env.RIVER_DROP.split(',').indexOf(d.id) < 0; });
   RIVER.forEach(function (d) { d.folio = 'river'; d.burn = RIVER_BURNS[d.id]; BURNS[d.id] = RIVER_BURNS[d.id]; });
   function withRiver(lib) { var have = {}; lib.forEach(function (d) { have[d.id] = 1; }); return lib.concat(RIVER.filter(function (d) { return !have[d.id]; })); }
-  // The City Folio (Claudenspiel 1.0): twelve cards from the city at dawn, two a suit, opened by winning Act III. Its word
+  // The City Folio (Claudenspiel 1.0): eighteen cards from the city at dawn, three a suit, opened by winning Act III. Its word
   // is *Rent*: a rival who places a card next to a Rent card pays that much ● more, and the Rent card's owner banks 1◇
   // (each of its owners, for a guild card). Unclaimed and Ruined cards collect nothing. So the city makes spaces that
   // cost: the best square on the board may be the one beside a rival's Market Hall, and you will pay to stand there.
@@ -4778,7 +4778,30 @@ var KData = (function () {
       note: 'It sees the whole city and rings for all of it. Slow early, and the last card on the board pays.' }),
     c({ id: 'notary', name: 'The Notary', suit: 'Tome', type: 'Action', cost: 3, onPlay: [{ do: 'perGain', gain: 'draw', of: 'rentMine', base: 1, n: 1, max: 3 }],
       text: 'Draw a card, and one more for each Rent card you own (up to 3 cards).',
-      note: 'Every lease needs a clerk. A landlord’s paperwork turns into a full hand.' })
+      note: 'Every lease needs a clerk. A landlord’s paperwork turns into a full hand.' }),
+    // The tenants (added 30 November 2026). Rent zoned more than it taxed: bots paid it 0.3–0.8 times a game and built
+    // elsewhere. A Tenant card scores for standing beside a rival's Rent card, so the square that costs most is the one
+    // worth most. Tenant N: N◇ for every ● of Rent its rival neighbours charge (up to 10◇). A flat N◇ per landlord was
+    // tried first and failed: a Market Hall gains 3◇ + 1◇ from a new neighbour, so the lease only broke even.
+    c({ id: 'pie-stall', name: 'Pie Stall', suit: 'Goblet', cost: 3, income: 2, copies: 2, mods: { tenant: 2 }, score: { kind: 'flat', n: 1 }, sees: { area: 'adjacent' },
+      text: 'Tenant 2: 2◇ per ● of rivals’ Rent next to it (up to 10◇). Placed beside a rival’s Rent card, it claims itself. 1◇.',
+      note: 'Set up where the crowd already is. The rent is steep and the pies sell anyway.' }),
+    c({ id: 'journeymens-lodge', name: 'Journeymen’s Lodge', suit: 'Sceptre', cost: 7, income: 2, mods: { tenant: 2 }, score: { kind: 'flat', n: 3 }, sees: { area: 'adjacent' },
+      text: 'Tenant 2: 2◇ per ● of rivals’ Rent next to it (up to 10◇). Placed beside a rival’s Rent card, it claims itself. 3◇.',
+      note: 'Rooms for the men who build the guildhalls. Lodge them by the hall and they work for both of you.' }),
+    c({ id: 'billet', name: 'Garrison Billet', suit: 'Sword', cost: 5, income: 2, copies: 2, mods: { tenant: 1, billet: true }, score: { kind: 'flat', n: 2 }, sees: { area: 'adjacent' },
+      text: 'Tenant 1: 1◇ per ● of rivals’ Rent next to it. Placed beside a rival’s Rent card, it claims itself. While it stands next to a rival’s Rent card it is warded: it can’t be Ruined, contested or Cursed. 2◇.',
+      note: 'Soldiers quartered on a landlord. The Bailiff knocks, and the billet does not open.' }),
+    c({ id: 'almshouse', name: 'Almshouse', suit: 'Bone', cost: 4, income: 1, mods: { tenant: 1 }, score: { kind: 'perBuriedInKingdom', n: 1, max: 4 }, sees: { area: 'adjacent' },
+      text: 'Tenant 1: 1◇ per ● of rivals’ Rent next to it. Placed beside a rival’s Rent card, it claims itself. 1◇ for each card buried in your Kingdom (up to 4◇).',
+      note: 'Charity at the rich man’s door. The Cryptkeeper keeps the parish dead and the landlord’s rent.' }),
+    c({ id: 'window-box', name: 'Window Box', suit: 'Leaf', cost: 2, income: 1, copies: 2, mods: { tenant: 1 }, score: { kind: 'perAdjacentSuit', n: 1, suit: 'Leaf', max: 3 }, sees: { area: 'adjacent', suit: 'Leaf' },
+      text: 'Tenant 1: 1◇ per ● of rivals’ Rent next to it. Placed beside a rival’s Rent card, it claims itself. 1◇ for each Leaf card next to it (up to 3◇).',
+      note: 'Flowers on a rented sill. Beside a Physic Garden it pays you twice and the garden once.' }),
+    c({ id: 'scriveners-lodging', name: 'Scriveners’ Lodging', suit: 'Tome', cost: 4, income: 1, mods: { tenant: 1 }, score: { kind: 'flat', n: 2 }, sees: { area: 'adjacent' },
+      onPlay: [{ do: 'perGain', gain: 'draw', of: 'rentHere', n: 1, max: 2 }],
+      text: 'Tenant 1: 1◇ per ● of rivals’ Rent next to it. Placed beside a rival’s Rent card, it claims itself. When placed, draw a card for each rival’s Rent card next to it (up to 2). 2◇.',
+      note: 'Clerks rent the attic over the counting house and copy out its leases by candlelight.' })
   ];
   var CITY_BURNS = {
     'market-hall': [{ k: 'coin', n: 4 }], 'tavern-row': [{ k: 'coin', n: 3 }],
@@ -4786,7 +4809,10 @@ var KData = (function () {
     'city-wall': [{ k: 'ward' }], 'bailiff': [{ k: 'sword' }],
     'paupers-field': [{ k: 'bury' }], 'debtors-prison': [{ k: 'per', of: 'ruined', n: 1, max: 3 }],
     'physic-garden': [{ k: 'per', of: 'mine', suit: 'Leaf', n: 1, max: 3 }], 'allotments': [{ k: 'meeple' }],
-    'bell-tower': [{ k: 'draw', n: 2 }], 'notary': [{ k: 'draw', n: 2 }]
+    'bell-tower': [{ k: 'draw', n: 2 }], 'notary': [{ k: 'draw', n: 2 }],
+    'pie-stall': [{ k: 'coin', n: 2 }], 'journeymens-lodge': [{ k: 'cheap', n: 3 }, { k: 'coin', n: 1 }],
+    'billet': [{ k: 'ward' }], 'almshouse': [{ k: 'bury' }],
+    'window-box': [{ k: 'coin', n: 2 }], 'scriveners-lodging': [{ k: 'draw', n: 1 }]
   };
   if (typeof process !== 'undefined' && process.env && process.env.CITY_DROP) CITY = CITY.filter(function (d) { return process.env.CITY_DROP.split(',').indexOf(d.id) < 0; });
   CITY.forEach(function (d) { d.folio = 'city'; d.burn = CITY_BURNS[d.id]; BURNS[d.id] = CITY_BURNS[d.id]; });
@@ -4932,8 +4958,10 @@ var KEngine = (function () {
   }
   function isRent(st, k) { var u = top(st, k); return !!u && active(st, k) && +((def(st, u).mods || {}).rent || 0) > 0; }
   // City Wall: a card is behind the wall when an active City Wall next to it shares an owner with it.
+  // A Billet (mods.billet) is warded too while it stands beside a rival's Rent card: the landlord's watch keeps its tenants.
   function walled(st, k) {
     var u = top(st, k); if (!u || st.cards[u].ruined) return false; var cl = st.cards[u].claimants; if (!cl.length || (def(st, u).mods || {}).wall) return false;
+    if ((def(st, u).mods || {}).billet && !isCovered(st, k) && cl.some(function (o) { return rentsAt(st, k, o).length > 0; })) return true;
     return n4(k).some(function (x) { if (!active(st, x)) return false; var w = top(st, x); return !!(def(st, w).mods || {}).wall && st.cards[w].claimants.some(function (o) { return cl.indexOf(o) >= 0; }); });
   }
 
@@ -4985,8 +5013,17 @@ var KEngine = (function () {
   // Full ◇ value of the card at k for player p: base value, Ascension and permanent bonuses, then halving Curses.
   function cardValue(st, k, p) {
     var u0 = top(st, k), v = cardValue0(st, k, p) + (u0 && st.cards[u0].ascended && !st.cards[u0].ruined ? 8 : 0) + (u0 && !st.cards[u0].ruined ? st.cards[u0].vpBonus || 0 : 0);
+    v += tenantBonus(st, k, p);
     for (var h = curseFx(st, k, 'halveValue'); h > 0; h--) v = Math.floor(v / 2);
     return v;
+  }
+  // The City Folio. Tenant N: N◇ for every ● of Rent that rivals' claimed, active Rent cards next to it charge, up to
+  // TENANT_MAX. The dearer the square, the more the tenant makes of it.
+  var TENANT_MAX = 10;
+  function tenantBonus(st, k, p) {
+    var u = top(st, k); if (!u || st.cards[u].ruined || isCovered(st, k)) return 0;
+    var t = +((def(st, u).mods || {}).tenant || 0); if (!(t > 0)) return 0;
+    return Math.min(TENANT_MAX, t * rentsAt(st, k, p).reduce(function (a, r) { return a + r.rent; }, 0));
   }
   // Base ◇ value from the card's `score` rule. Each `kind` is one scoring formula;
   // the card builder's labels for them are SCORE_KINDS in ui.js.
@@ -5905,6 +5942,7 @@ var KEngine = (function () {
       else if (s.of === 'board') cnt = keys(st).filter(function (x) { var t = top(st, x); return !st.cards[t].ruined && hasSuit(st, t, s.suit); }).length;
       else if (s.of === 'region') cnt = regionCells(st, p).length;
       else if (s.of === 'rentBoard') cnt = keys(st).filter(function (x) { return isRent(st, x) && st.cards[top(st, x)].claimants.length; }).length;   // Tavern Row
+      else if (s.of === 'rentHere') cnt = res.srcKey ? rentsAt(st, res.srcKey, p).length : 0;   // Scriveners' Lodging: rivals' Rent cards next to it
       else if (s.of === 'rentMine') cnt = kingdom(st, p).filter(function (x) { return isRent(st, x); }).length;   // The Notary
       else if (s.of === 'border') { var kb = kingdom(st, p), seen = {}; kb.forEach(function (k) { n4(k).forEach(function (x) { var t = top(st, x); if (t && kb.indexOf(x) < 0 && !st.cards[t].ruined && st.cards[t].claimants.some(function (o) { return o !== p; })) seen[x] = 1; }); }); cnt = Object.keys(seen).length; }   // Bridge Toll
       var amt = (+s.base || 0) + (+s.n || 1) * Math.floor(cnt / (+s.per || 1)); if (s.max) amt = Math.min(+s.max, amt);
@@ -6334,6 +6372,12 @@ var KEngine = (function () {
         log(st, pl.name + ' plays ' + d.name + ' at ' + a.k + ' for ' + cost + '●.');
         if (!st.opts.sandbox) rentsAt(st, a.k, p).forEach(function (r) { r.owners.forEach(function (o) { bank(st, o, 1, r.u); }); st.rentPaid = (st.rentPaid || 0) + r.rent;
           log(st, pl.name + ' pays ' + r.rent + '● Rent to ' + rawDef(st, r.u).name + ': ' + r.owners.map(function (o) { return st.players[o].name; }).join(' and ') + ' bank' + (r.owners.length > 1 ? '' : 's') + ' 1◇.'); });
+        // The City Folio: signing the lease. A Tenant placed beside a rival's Rent card claims itself (a meeple, not the turn's claim).
+        if (!st.opts.sandbox && +((d.mods || {}).tenant || 0) > 0 && rentsAt(st, a.k, p).length && pl.meeples > 0) {
+          st.cards[uid].claimants = [p]; pl.meeples--; st.turn.leased = (st.turn.leased || 0) + 1; st.leases = (st.leases || 0) + 1;
+          log(st, pl.name + ' signs the lease: ' + d.name + ' claims itself.');
+          var linc = cardIncome(st, a.k); if (linc && !st.turn.paid[uid]) { pl.ap += linc; log(st, d.name + ' produces ' + linc + '● right away.'); } st.turn.paid[uid] = 1;
+        }
         if (d.type === 'Foundation') {
           st.cards[uid].claimants = [p]; st.cards[uid].fixed = true; pl.foundationPlaced = true;
           if (!st.opts.sandbox) { pl.ap += +d.income || 0; st.turn.paid[uid] = 1; log(st, d.name + ' produces ' + d.income + '● right away.'); }
@@ -6671,8 +6715,10 @@ var KEngine = (function () {
 
   function contestOptions(st, p) {
     if (!st.opts.contest || !st.turn || !st.turn.started || st.turn.contested || !st.turn.lastKey || st.players[p].meeples <= 0 || (st.players[p].ap || 0) < CONTEST_PRICE) return [];
+    var lu = top(st, st.turn.lastKey), lm = lu ? def(st, lu).mods || {} : {};
     return n4(st.turn.lastKey).filter(function (k) {
-      var u = top(st, k); if (!u) return false; var c = st.cards[u];
+      var u = top(st, k); if (!u) return false; var c = st.cards[u], m = def(st, u).mods || {};
+      if ((lm.tenant && +m.rent > 0) || (+lm.rent > 0 && m.tenant)) return false;   // the City Folio's lease: a tenant and its landlord never contest each other
       return !c.ruined && !unclaimable(st, u) && !isCovered(st, k) && c.claimants.length === 1 && c.claimants[0] !== p && !c.fixed && !c.ascended && !hallowed(st, k) && !shrinePeace(st, k) && !warded(st, k);
     });
   }
@@ -6695,7 +6741,7 @@ var KEngine = (function () {
     burnBlock: burnBlock, BURN: BURN, burnSteps: burnSteps, burnText: burnText, defBurn: defBurn, defBurnText: defBurnText, burnStepText: burnStepText, burnNeedsCell: burnNeedsCell, burnGain: burnGain, warded: warded, legalCells: legalCells, needsPlacement: needsPlacement, protectedStack: protectedStack, funds: funds, curseFx: curseFx, hasSuit: hasSuit, onSuitBuried: onSuitBuried, valueParts: valueParts, bankedBreakdown: bankedBreakdown, abilityReady: abilityReady, isFree: isFree, untargetable: untargetable, playBlock: playBlock, sight: sight, bounds: bounds, top: top, keys: keys, def: def, rawDef: rawDef,
     suitOf: suitOf, isCursed: isCursed, isCovered: isCovered, noIncome: noIncome, overwhelmCount: overwhelmCount, enemies: enemies,
     shrinePeace: shrinePeace, groundsAround: groundsAround, archInfo: archInfo, largestRegion: largestRegion, isGrounds: isGrounds, CLAIM_PRICE: CLAIM_PRICE, CONTEST_PRICE: CONTEST_PRICE, contestOptions: contestOptions, lineRun: lineRun, longestLine: longestLine, downRun: downRun, colAll: colAll, ferryable: ferryable, BANK_RATE: BANK_RATE, BANK_MAX: BANK_MAX, kingdom: kingdom, claimOptions: claimOptions, redact: redact, cardIncome: cardIncome, n4: n4, K: K, XY: XY, SUITS: SUITS,
-    OMENS: OMENS, OMEN_DECK: OMEN_DECK, STRIKE_PRICE: STRIKE_PRICE, STRIKE_WOUND: STRIKE_WOUND, LAUREL: LAUREL, laurelOf: laurelOf, wormForecast: wormForecast, wormGrowth: wormGrowth, leaders: leaders, finestCard: finestCard, rentsAt: rentsAt, isRent: isRent, walled: walled,
+    OMENS: OMENS, OMEN_DECK: OMEN_DECK, STRIKE_PRICE: STRIKE_PRICE, STRIKE_WOUND: STRIKE_WOUND, LAUREL: LAUREL, laurelOf: laurelOf, wormForecast: wormForecast, wormGrowth: wormGrowth, leaders: leaders, finestCard: finestCard, rentsAt: rentsAt, isRent: isRent, tenantBonus: tenantBonus, walled: walled,
     COMMISSIONS: COMMISSIONS, COMM_IDS: COMM_IDS, commissionsOf: commissionsOf, commProgress: commProgress, commScore: commScore, openSeals: openSeals
   };
 })();
@@ -6897,7 +6943,9 @@ var KBots = (function () {
     for(let it=0; it<6; it++){ let best=null,bv=gs?0.05:0.5; const cash=E.funds(pl());
       for(const u of pl().hand){ const d=st.defs[st.cards[u].def]; if(E.playBlock(st,p,u)) continue;
         if(!E.needsPlacement(d)){ if((E.isFree(st,u)?0:+d.cost)>cash) continue; let s=resolve(ap(st,{t:'cast',uid:u}),p,strat); if(!s||s.pending) continue; const v=evalState(st,s,p,strat)+(gs?0:0.8-0.12*d.cost); if(v>bv){bv=v;best={s,u,d}} continue; }
-        const L=E.legalCells(st,u); const ks=Object.keys(L).filter(k=>L[k]<=cash).slice(0,cells);
+        const L=E.legalCells(st,u); let ks=Object.keys(L).filter(k=>L[k]<=cash);
+        if((d.mods||{}).tenant) ks=ks.filter(k=>E.rentsAt(st,k,p).length).concat(ks.filter(k=>!E.rentsAt(st,k,p).length));   // a tenant looks beside the landlords first
+        ks=ks.slice(0,cells);
         for(const k of ks){ let s=resolve(ap(st,{t:'play',uid:u,k}),p,strat); if(!s||s.pending) continue; const c=st.turn.claimed?s:(bestClaim(s,p,strat)||s); const v=evalState(st,c,p,strat)-(gs?0:0.12*L[k])+(d.type==='Grounds'&&(!gs||RACE.grounds)?groundsWorth(st,c,p)*(gs?RACE.grounds:1):0); if(v>bv){bv=v;best={s,u,d,k}} } }
       if(!best) break; st=best.s; stats.played[best.d.id]=(stats.played[best.d.id]||0)+1;
       if(!st.turn.claimed){ const c=bestClaim(st,p,strat); if(c) st=c; } }
@@ -7395,6 +7443,11 @@ if (typeof module !== 'undefined') module.exports = KCardArt;
 /* Claudenspiel patch notes, newest first (Claudenspiel's own; Kartenspiel keeps its own in its repository).
    v must be new for each entry. Players who have played before see the newest one in a "What's new" window. */
 var KPatch = [
+  { v: 'cs-1.0-pre-tenants', date: '30 November 2026', title: 'Tenants in the City', notes: [
+    'The City Folio grows to eighteen cards: six <b>tenants</b>, one a suit. Rent kept rivals away; a tenant wants to stand right beside it. <b>Tenant N</b> scores N◇ for every ● of Rent its rival neighbours charge (up to 10◇): the dearer the square, the better.',
+    'Place a tenant beside a rival’s Rent card and it <b>signs the lease</b>: it claims itself with a meeple, and you still have your claim. A tenant and its landlords can’t contest each other.',
+    '<b>Pie Stall</b> (Tenant 2, 3●), <b>Journeymen’s Lodge</b> (Tenant 2), <b>Window Box</b> (Tenant 1, and the Leaf around it), <b>Almshouse</b> (Tenant 1, and your buried cards), <b>Scriveners’ Lodging</b> (Tenant 1, draws a card per landlord when placed) and the <b>Garrison Billet</b> (Tenant 1, warded while it stands beside a rival’s Rent card: the Bailiff can’t touch it).'
+  ] },
   { v: 'cs-1.0-pre-city', date: '29 November 2026', title: 'The City Folio', notes: [
     'Win every quarter of Act III of the campaign and <b>the City Folio</b> opens: twelve new cards from the city at dawn, two a suit, marked with a little pixel gate. Switch it on under <b>Folios</b> on the New game page.',
     'Its word is <b>Rent</b>. A rival who places a card next to a claimed Rent card pays its Rent in ● on top of the cost, and the owner banks 1◇. The space shows the higher price before you place. <b>Market Hall</b>, <b>Counting House</b>, <b>Debtors’ Prison</b>, <b>Physic Garden</b> and <b>Paupers’ Field</b> all charge Rent, and each scores something different about its neighbours.',
@@ -9855,8 +9908,8 @@ var CSTerrain = (function () {
         : '<label class="muted"><i class="folio-mark" style="filter:grayscale(1)"></i> The Pilgrim’s Folio 🔒</label><span class="small muted">Twelve new cards. Win every stop of Act I of the campaign to open it.</span>') +
       (riverOpen() ? '<label><i class="river-mark"></i> The River Folio</label><label><input type="checkbox" data-set="river"' + (riverOn() ? ' checked' : '') + '> Shuffle in twelve cards from the river towns (' + D.RIVER.reduce(function (a, c) { return a + c.copies; }, 0) + ' copies): downstream and upstream, a mill, a tollhouse, a fire ship, a ferry. See them in the Library</label>'
         : '<label class="muted"><i class="river-mark" style="filter:grayscale(1)"></i> The River Folio 🔒</label><span class="small muted">Twelve more cards. Win every town of Act II of the campaign to open it.</span>') +
-      (cityOpen() ? '<label><i class="city-mark"></i> The City Folio</label><label><input type="checkbox" data-set="city"' + (cityOn() ? ' checked' : '') + '> Shuffle in twelve cards from the city at dawn (' + D.CITY.reduce(function (a, c) { return a + c.copies; }, 0) + ' copies): Rent, guilds and a wall. See them in the Library</label>'
-        : '<label class="muted"><i class="city-mark" style="filter:grayscale(1)"></i> The City Folio 🔒</label><span class="small muted">Twelve more cards. Win every quarter of Act III to open it.</span>') +
+      (cityOpen() ? '<label><i class="city-mark"></i> The City Folio</label><label><input type="checkbox" data-set="city"' + (cityOn() ? ' checked' : '') + '> Shuffle in eighteen cards from the city at dawn (' + D.CITY.reduce(function (a, c) { return a + c.copies; }, 0) + ' copies): Rent, tenants, guilds and a wall. See them in the Library</label>'
+        : '<label class="muted"><i class="city-mark" style="filter:grayscale(1)"></i> The City Folio 🔒</label><span class="small muted">Eighteen more cards. Win every quarter of Act III to open it.</span>') +
       '</div></fieldset>';
     var dup = {}, bad = false; for (var j = 0; j < setup.n; j++) { if (dup[setup.players[j].arch]) bad = true; dup[setup.players[j].arch] = 1; }
     h += '<div class="row"><button class="btn def" data-act="start"' + (bad ? ' disabled' : '') + '>Start game</button>' + (bad ? '<span class="err">Two players picked the same archetype.</span>' : '') +
@@ -10159,7 +10212,7 @@ var CSTerrain = (function () {
       'Type <select data-lib="type"><option value="">All</option>' + D.TYPES.map(function (s) { return '<option' + (L.type === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
       'Cards <select data-lib="folio"><option value="">Library</option><option value="pilgrim"' + (L.folio === 'pilgrim' ? ' selected' : '') + '>The Pilgrim’s Folio</option><option value="river"' + (L.folio === 'river' ? ' selected' : '') + '>The River Folio</option><option value="city"' + (L.folio === 'city' ? ' selected' : '') + '>The City Folio</option></select>' +
       '<span class="grow" style="flex:1"></span><a class="btn" href="' + (ONLINE ? 'dithry/#cards' : 'dithry.html#cards') + '" target="_blank" rel="noopener" title="Paint the cards’ faces in Dithry">Paint cards</a><button class="btn" data-act="suits">Suit wheel</button>' + (ONLINE ? '<span class="muted small">' + app.lib.length + ' cards</span>' : '<button class="btn" data-act="newCard">New card</button><button class="btn" data-act="exportLib">Export…</button><button class="btn" data-act="importLib">Import…</button><button class="btn" data-act="restoreAsk">Restore starter cards…</button>') + '</div>';
-    if (L.folio === 'city') h += '<div class="foliobanner"><i class="city-mark"></i><span class="small"><b>The City Folio</b> · twelve cards from the city at dawn, two a suit. Its word is <i>Rent</i>: a rival who places a card next to a claimed Rent card pays that much ● more, and its owner banks 1◇. ' +
+    if (L.folio === 'city') h += '<div class="foliobanner"><i class="city-mark"></i><span class="small"><b>The City Folio</b> · eighteen cards from the city at dawn, three a suit. Its word is <i>Rent</i>: a rival who places a card next to a claimed Rent card pays that much ● more, and its owner banks 1◇. Its answer is <i>Tenant</i>: a tenant scores for every ● of Rent charged around it, and claims itself when placed beside a rival’s Rent card. ' +
       (cityOpen() ? 'Open: switch it on under Folios in New game.' : '🔒 Win every quarter of Act III of the campaign to play with these.') + ' Folio cards are fixed: the card builder can’t change them.</span></div>';
     else if (L.folio === 'river') h += '<div class="foliobanner"><i class="river-mark"></i><span class="small"><b>The River Folio</b> · twelve cards from the river towns, two a suit. Its word is <i>downstream</i>: the river runs north to south, and a card’s downstream is the unbroken run of cards straight south of it (upstream, the run north). A Ruin breaks it. ' +
       (riverOpen() ? 'Open: switch it on under Folios in New game.' : '🔒 Win every town of Act II of the campaign to play with these.') + ' Folio cards are fixed: the card builder can’t change them.</span></div>';
@@ -10373,8 +10426,9 @@ var CSTerrain = (function () {
         '<li><i>Pilgrim’s Way</i> scores its longest line, <i>Cartographer</i> the suits of your own cards in it, <i>Hedgerow</i> the Leaf cards in both its lines. Select one on the board to see its line lit.</li>' +
         '<li><i>Wayside Inn</i> wants company: 3◇ for each player with a card next to it. <i>Watchfire</i> scores the Ruins around it, <i>Chapter House</i> the Sceptres, corners included. The <i>Ossuary Bell</i> banks its owner 1◇ whenever anyone buries a card.</li>' +
         '<li>Five Actions: <i>Feast Day</i> (everyone draws; you draw again and bank for the Goblets on the board), <i>Levy</i> (● for your Swords), <i>Vigil</i> (draw 1, bury 1), <i>Pilgrim’s Tale</i> (draw for your Tomes) and <i>Harvest Moon</i> (bank ◇ for your largest region, where no raider can reach it).</li></ul>' },
-      { id: 'city', title: 'The City Folio', html: '<p>Twelve cards from the city at dawn, two a suit, opened by winning every quarter of Act III. Switch them on under <b>Folios</b> on the New game page. They carry a small pixel gate <i class="city-mark"></i> after their name, and mix with the other folios.</p><ul>' +
+      { id: 'city', title: 'The City Folio', html: '<p>Eighteen cards from the city at dawn, three a suit, opened by winning every quarter of Act III. Switch them on under <b>Folios</b> on the New game page. They carry a small pixel gate <i class="city-mark"></i> after their name, and mix with the other folios.</p><ul>' +
         '<li>Their word is <b>Rent</b>. A rival who places a card next to a claimed Rent card pays its Rent in ● on top of the cost (the space shows the higher price), and the Rent card’s owner banks 1◇. Owners pay no Rent to their own cards; unclaimed or Ruined cards charge nothing.</li>' +
+        '<li><b>Tenants</b> answer it. <b>Tenant N</b> scores N◇ for every ● of Rent that rivals’ claimed Rent cards next to it charge (up to 10◇), so the dearest square is the best one. A tenant placed beside a rival’s Rent card <b>signs the lease</b>: it claims itself with a meeple, and your claim for the turn is still free. A tenant and the Rent cards beside it can’t contest each other. <i>Pie Stall</i> and <i>Journeymen’s Lodge</i> (Tenant 2), <i>Window Box</i> (Tenant 1, and the Leaf cards next to it), <i>Almshouse</i> (Tenant 1, and your buried cards), <i>Scriveners’ Lodging</i> (Tenant 1, draws a card per landlord when placed) and the <i>Garrison Billet</i> (Tenant 1, warded while it stands beside a rival’s Rent card, so not even the Bailiff can evict it). A Guildhall you have joined is your own, not your landlord.</li>' +
         '<li><i>Market Hall</i> (Rent 2) scores the different players around it, <i>Counting House</i> (Rent 3) the rival cards around it, <i>Debtors’ Prison</i> (Rent 2) the Ruins, <i>Physic Garden</i> (Rent 1) the Leaf cards next to it, <i>Paupers’ Field</i> (Rent 1) your buried cards.</li>' +
         '<li><b>Guilds:</b> the <i>Guildhall</i> (Rent 2) and the <i>Allotments</i> can be claimed by any number of players, even when already claimed. Every claimant owns them and scores them in full; members pay the Guildhall no Rent, and every member banks when an outsider pays it.</li>' +
         '<li><i>City Wall</i> goes only east or west of a card; your cards next to it can’t be Ruined, contested or Cursed (Overwhelm still works). <i>Bell Tower</i> scores 1◇ for every four cards on the board.</li>' +

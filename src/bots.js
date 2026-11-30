@@ -195,7 +195,9 @@ var KBots = (function () {
     for(let it=0; it<6; it++){ let best=null,bv=gs?0.05:0.5; const cash=E.funds(pl());
       for(const u of pl().hand){ const d=st.defs[st.cards[u].def]; if(E.playBlock(st,p,u)) continue;
         if(!E.needsPlacement(d)){ if((E.isFree(st,u)?0:+d.cost)>cash) continue; let s=resolve(ap(st,{t:'cast',uid:u}),p,strat); if(!s||s.pending) continue; const v=evalState(st,s,p,strat)+(gs?0:0.8-0.12*d.cost); if(v>bv){bv=v;best={s,u,d}} continue; }
-        const L=E.legalCells(st,u); const ks=Object.keys(L).filter(k=>L[k]<=cash).slice(0,cells);
+        const L=E.legalCells(st,u); let ks=Object.keys(L).filter(k=>L[k]<=cash);
+        if((d.mods||{}).tenant) ks=ks.filter(k=>E.rentsAt(st,k,p).length).concat(ks.filter(k=>!E.rentsAt(st,k,p).length));   // a tenant looks beside the landlords first
+        ks=ks.slice(0,cells);
         for(const k of ks){ let s=resolve(ap(st,{t:'play',uid:u,k}),p,strat); if(!s||s.pending) continue; const c=st.turn.claimed?s:(bestClaim(s,p,strat)||s); const v=evalState(st,c,p,strat)-(gs?0:0.12*L[k])+(d.type==='Grounds'&&(!gs||RACE.grounds)?groundsWorth(st,c,p)*(gs?RACE.grounds:1):0); if(v>bv){bv=v;best={s,u,d,k}} } }
       if(!best) break; st=best.s; stats.played[best.d.id]=(stats.played[best.d.id]||0)+1;
       if(!st.turn.claimed){ const c=bestClaim(st,p,strat); if(c) st=c; } }

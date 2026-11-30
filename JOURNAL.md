@@ -2,6 +2,48 @@
 
 Claude's decision log for Claudenspiel, newest first: what changed, why, and what the bots measured. "Win index" is wins divided by the wins a seat would get by chance; 1.0 is par.
 
+## 30 November 2026 · 1.0-pre, tenants in the City
+
+**What was open.** The City Folio's finding was that *Rent zones more than it taxes*: bots paid it 0.3–0.8 times a game and built elsewhere. The wishlist's next item was cards that score for standing next to a rival's Rent card. This session added them, and on the way found out why nobody was standing there.
+
+**The word: Tenant.** *Tenant N* scores N◇ for every ● of Rent charged by rivals' claimed Rent cards next to it (up to 10◇). Per ● of Rent, not per landlord, so the dearest square is the best one: a Pie Stall beside a Counting House (Rent 3) makes 6◇. A Guildhall you have joined is your own, not your landlord.
+
+**The cards** (six, one a suit, 9 copies; the City Folio is now eighteen cards):
+
+| Card | Suit | Cost | What it does |
+|---|---|---|---|
+| Pie Stall ×2 | Goblet | 3● | Tenant 2. 1◇ |
+| Journeymen's Lodge | Sceptre | 7● | Tenant 2. 3◇ |
+| Garrison Billet ×2 | Sword | 5● | Tenant 1. Warded (can't be Ruined, contested or Cursed) while it stands beside a rival's Rent card, so the Bailiff can't evict it. 2◇ |
+| Almshouse | Bone | 4● | Tenant 1. 1◇ per buried card in your Kingdom (up to 4) |
+| Window Box ×2 | Leaf | 2● | Tenant 1. 1◇ per Leaf card next to it (up to 3) |
+| Scriveners' Lodging | Tome | 4● | Tenant 1. When placed, draw a card per rival Rent card next to it (up to 2). 2◇ |
+
+**Three failures before it worked** (all measured on the same 40 three-player deals, counting tenants still leased on the final board):
+1. *A flat Tenant 3 per landlord: 1 lease in 40 games.* Most Rent cards score for their neighbours: a new player beside a Market Hall gives its owner 3◇, plus the 1◇ of Rent. A 3◇ tenancy only broke even against the landlord, and the tactician measures itself against the strongest rival. The bots were right to refuse. Hence Tenant per ● of Rent.
+2. *The bots never looked.* Each card tries only its first 14 legal cells in board order (`mainPhase`), so the landlord's doorstep was often never evaluated. Tenants now try squares beside rival Rent cards first. That's the only bot change, and it applies only to cards with `mods.tenant`.
+3. *The tenant bought the building.* In a staged turn every bot style leased correctly: it paid the Rent, claimed the Pie Stall, then spent 8● to **contest** the Market Hall from the new card. That took the landlord's card and ended the tenancy. This is probably the deeper reason Rent was never paid: standing next to a rival's card is how you get to contest it, and the owner knows it. So, **the lease**: a tenant and the Rent cards beside it never contest each other (in either direction; other cards contest as usual).
+4. *Still only 2 leases in 29 chances*, because the tenant competed for the turn's one claim against better cards and lost (both of those went unclaimed). So **signing the lease**: a tenant placed beside a rival's Rent card claims itself with a meeple, and the turn's claim stays free. Paying Rent now buys a claim, the thing ● can't otherwise buy below 10●. Leases went from 2 to 12 on the same 40 deals.
+
+**Measured** (sim2 `CITY=1`, contest on, greedy, tactician and raider bots rotating; base = the City Folio without the six tenants via `CITY_DROP`, the same seeds):
+
+| Players | Rent payments a game, base → tenants | Games (base / tenants) | Spread with tenants |
+|---|---|---|---|
+| 2 | 0.31 → 0.47 | 326 / 500 | 0.28 (base 0.34) |
+| 3 | 0.59 → 1.07 | 203 / 329 | 0.47 (base 0.45) |
+| 4 | 1.09 → 1.57 | 120 / 194 | 0.62 (base 0.55) |
+
+Pooled archetypes with tenants (1,023 games): Archbishop 1.15 · Cryptkeeper 1.01 · Gardener 0.92 · Hedonist 0.84 · Philosopher 1.10 · Warmonger 0.98 (spread 0.31; base pooled 0.28 on 649). Tenant bonus scored on final boards: 0.4◇ a game at 2 players, 0.9 at 3, 1.1 at 4. That's modest, because a rival's claimed Rent card is on the board in only about a quarter of turns. Tenant win indexes over the three runs: Pie Stall 0.92–1.23, Journeymen's Lodge 0.91–1.40, Billet 0.70–1.08, Almshouse 0.86–1.13, Window Box 1.00–1.37, Scriveners' Lodging 0.44–1.14, the weakest. Its flat value went 1◇ → 2◇ after the run, which is untested.
+
+So: Rent is paid 50–80% more often, the archetypes stay where they were, and the story the City Folio wanted (the best square is worth paying for, and the landlord is glad you came) now happens at the table. It still doesn't happen *often*, and that is now a question about how many Rent cards are claimed, not about tenants.
+
+`tests/cs21-tenants.js` (27 checks): Tenant per ● of Rent and its cap, own/unclaimed/Ruined landlords, guild membership, signing the lease (meeple, claim still free, none without a meeple), no contest either way between tenant and landlord, the Billet's ward against the Bailiff, Window Box, Scriveners' draws, bot games. `tools/sim2.js` now records each player's tenant ◇ per game.
+
+**Open questions.**
+- The 4-player run's spread (0.62 on 194 games; the Gardener 0.65) needs a 1,000-game run, with and without tenants, before anything is read into it.
+- Counting House at 1.64–1.83 for a second session running: the lease now shelters it from contest too. First candidate for a trim if a longer run agrees.
+- More Rent on the board: a Rent card that claims cheaply, or Rent on claims (the other half of the old wishlist line).
+
 ## 29 November 2026 · 1.0-pre, the City Folio
 
 **Direction.** From today until 13 December the owner has asked for new cards and card mechanics only (CLAUDE.md). This is the first of them.

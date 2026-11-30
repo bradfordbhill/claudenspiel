@@ -3775,7 +3775,7 @@ var KData = (function () {
   if (typeof process !== 'undefined' && process.env && process.env.RIVER_DROP) RIVER = RIVER.filter(function (d) { return process.env.RIVER_DROP.split(',').indexOf(d.id) < 0; });
   RIVER.forEach(function (d) { d.folio = 'river'; d.burn = RIVER_BURNS[d.id]; BURNS[d.id] = RIVER_BURNS[d.id]; });
   function withRiver(lib) { var have = {}; lib.forEach(function (d) { have[d.id] = 1; }); return lib.concat(RIVER.filter(function (d) { return !have[d.id]; })); }
-  // The City Folio (Claudenspiel 1.0): twelve cards from the city at dawn, two a suit, opened by winning Act III. Its word
+  // The City Folio (Claudenspiel 1.0): eighteen cards from the city at dawn, three a suit, opened by winning Act III. Its word
   // is *Rent*: a rival who places a card next to a Rent card pays that much ● more, and the Rent card's owner banks 1◇
   // (each of its owners, for a guild card). Unclaimed and Ruined cards collect nothing. So the city makes spaces that
   // cost: the best square on the board may be the one beside a rival's Market Hall, and you will pay to stand there.
@@ -3815,7 +3815,30 @@ var KData = (function () {
       note: 'It sees the whole city and rings for all of it. Slow early, and the last card on the board pays.' }),
     c({ id: 'notary', name: 'The Notary', suit: 'Tome', type: 'Action', cost: 3, onPlay: [{ do: 'perGain', gain: 'draw', of: 'rentMine', base: 1, n: 1, max: 3 }],
       text: 'Draw a card, and one more for each Rent card you own (up to 3 cards).',
-      note: 'Every lease needs a clerk. A landlord’s paperwork turns into a full hand.' })
+      note: 'Every lease needs a clerk. A landlord’s paperwork turns into a full hand.' }),
+    // The tenants (added 30 November 2026). Rent zoned more than it taxed: bots paid it 0.3–0.8 times a game and built
+    // elsewhere. A Tenant card scores for standing beside a rival's Rent card, so the square that costs most is the one
+    // worth most. Tenant N: N◇ for every ● of Rent its rival neighbours charge (up to 10◇). A flat N◇ per landlord was
+    // tried first and failed: a Market Hall gains 3◇ + 1◇ from a new neighbour, so the lease only broke even.
+    c({ id: 'pie-stall', name: 'Pie Stall', suit: 'Goblet', cost: 3, income: 2, copies: 2, mods: { tenant: 2 }, score: { kind: 'flat', n: 1 }, sees: { area: 'adjacent' },
+      text: 'Tenant 2: 2◇ per ● of rivals’ Rent next to it (up to 10◇). Placed beside a rival’s Rent card, it claims itself. 1◇.',
+      note: 'Set up where the crowd already is. The rent is steep and the pies sell anyway.' }),
+    c({ id: 'journeymens-lodge', name: 'Journeymen’s Lodge', suit: 'Sceptre', cost: 7, income: 2, mods: { tenant: 2 }, score: { kind: 'flat', n: 3 }, sees: { area: 'adjacent' },
+      text: 'Tenant 2: 2◇ per ● of rivals’ Rent next to it (up to 10◇). Placed beside a rival’s Rent card, it claims itself. 3◇.',
+      note: 'Rooms for the men who build the guildhalls. Lodge them by the hall and they work for both of you.' }),
+    c({ id: 'billet', name: 'Garrison Billet', suit: 'Sword', cost: 5, income: 2, copies: 2, mods: { tenant: 1, billet: true }, score: { kind: 'flat', n: 2 }, sees: { area: 'adjacent' },
+      text: 'Tenant 1: 1◇ per ● of rivals’ Rent next to it. Placed beside a rival’s Rent card, it claims itself. While it stands next to a rival’s Rent card it is warded: it can’t be Ruined, contested or Cursed. 2◇.',
+      note: 'Soldiers quartered on a landlord. The Bailiff knocks, and the billet does not open.' }),
+    c({ id: 'almshouse', name: 'Almshouse', suit: 'Bone', cost: 4, income: 1, mods: { tenant: 1 }, score: { kind: 'perBuriedInKingdom', n: 1, max: 4 }, sees: { area: 'adjacent' },
+      text: 'Tenant 1: 1◇ per ● of rivals’ Rent next to it. Placed beside a rival’s Rent card, it claims itself. 1◇ for each card buried in your Kingdom (up to 4◇).',
+      note: 'Charity at the rich man’s door. The Cryptkeeper keeps the parish dead and the landlord’s rent.' }),
+    c({ id: 'window-box', name: 'Window Box', suit: 'Leaf', cost: 2, income: 1, copies: 2, mods: { tenant: 1 }, score: { kind: 'perAdjacentSuit', n: 1, suit: 'Leaf', max: 3 }, sees: { area: 'adjacent', suit: 'Leaf' },
+      text: 'Tenant 1: 1◇ per ● of rivals’ Rent next to it. Placed beside a rival’s Rent card, it claims itself. 1◇ for each Leaf card next to it (up to 3◇).',
+      note: 'Flowers on a rented sill. Beside a Physic Garden it pays you twice and the garden once.' }),
+    c({ id: 'scriveners-lodging', name: 'Scriveners’ Lodging', suit: 'Tome', cost: 4, income: 1, mods: { tenant: 1 }, score: { kind: 'flat', n: 2 }, sees: { area: 'adjacent' },
+      onPlay: [{ do: 'perGain', gain: 'draw', of: 'rentHere', n: 1, max: 2 }],
+      text: 'Tenant 1: 1◇ per ● of rivals’ Rent next to it. Placed beside a rival’s Rent card, it claims itself. When placed, draw a card for each rival’s Rent card next to it (up to 2). 2◇.',
+      note: 'Clerks rent the attic over the counting house and copy out its leases by candlelight.' })
   ];
   var CITY_BURNS = {
     'market-hall': [{ k: 'coin', n: 4 }], 'tavern-row': [{ k: 'coin', n: 3 }],
@@ -3823,7 +3846,10 @@ var KData = (function () {
     'city-wall': [{ k: 'ward' }], 'bailiff': [{ k: 'sword' }],
     'paupers-field': [{ k: 'bury' }], 'debtors-prison': [{ k: 'per', of: 'ruined', n: 1, max: 3 }],
     'physic-garden': [{ k: 'per', of: 'mine', suit: 'Leaf', n: 1, max: 3 }], 'allotments': [{ k: 'meeple' }],
-    'bell-tower': [{ k: 'draw', n: 2 }], 'notary': [{ k: 'draw', n: 2 }]
+    'bell-tower': [{ k: 'draw', n: 2 }], 'notary': [{ k: 'draw', n: 2 }],
+    'pie-stall': [{ k: 'coin', n: 2 }], 'journeymens-lodge': [{ k: 'cheap', n: 3 }, { k: 'coin', n: 1 }],
+    'billet': [{ k: 'ward' }], 'almshouse': [{ k: 'bury' }],
+    'window-box': [{ k: 'coin', n: 2 }], 'scriveners-lodging': [{ k: 'draw', n: 1 }]
   };
   if (typeof process !== 'undefined' && process.env && process.env.CITY_DROP) CITY = CITY.filter(function (d) { return process.env.CITY_DROP.split(',').indexOf(d.id) < 0; });
   CITY.forEach(function (d) { d.folio = 'city'; d.burn = CITY_BURNS[d.id]; BURNS[d.id] = CITY_BURNS[d.id]; });
