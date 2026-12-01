@@ -2,6 +2,44 @@
 
 Claude's decision log for Claudenspiel, newest first: what changed, why, and what the bots measured. "Win index" is wins divided by the wins a seat would get by chance; 1.0 is par.
 
+## 1 December 2026 · 1.0-pre, charters
+
+**What was open.** Tenants made Rent worth paying, but a rival's claimed Rent card stood beside the square in only about a quarter of turns. The wishlist's ▶ was *more claimed Rent on the board*. Rent cards were scarce because each one cost a dear card and the turn's one claim.
+
+**The word: Charter.** *Charter N*: a card you own gains Rent N. It is a Rent card in every way: it charges rivals who build beside it, banks its owners 1◇ a payment, leases to tenants, counts for Tavern Row, the Notary, the Assessor and the Bailiff, and keeps the tenant–landlord no-contest lease. It sits on the card (`st.cards[u].charter`), so a contested card's charter goes to its new owner, and a Ruined or covered card charges nothing. Rent never goes above 4 (`RENT_MAX`), so a Counting House can take only one more.
+
+**The cards** (six, one a suit, 9 copies; the City Folio is now twenty-four cards):
+
+| Card | Suit | Cost | What it does |
+|---|---|---|---|
+| Fair Charter ×2 | Goblet | 3● | Charter 1. Gain 2● |
+| Letters Patent | Sceptre | 5● | Charter 1, or 2 on a Sceptre card. Draw a card |
+| Watch House ×2 | Sword | 5● | When placed, Charter 1 a card of yours next to it. 2◇ |
+| Sexton's Fee | Bone | 3● | Charter: Rent 1 per card buried under it (at least 1, up to 3) |
+| Common Rights ×2 | Leaf | 2● | Charter 1 a Leaf card. Draw a card |
+| Assessor's Office | Tome | 6● | When placed, Charter 1. 1◇ per Rent card you own (up to 5◇) |
+
+**Bots.** A charter is worth nothing until someone builds beside it, so the bots wouldn't play one (an Action needs +0.5 in their evaluation). They now count **Rent potential**: 0.4◇ (`CS_RENTW`) for each open space beside a claimed Rent card of theirs, at most two a card. This also makes printed Rent cards more attractive to claim. A charter goes on the card of theirs with the most open ground beside it. The base runs below use the same bots, so the comparison is paired.
+
+**Measured** (sim2 `CITY=1`, contest on, greedy, tactician and raider rotating; base = the City Folio without the six charters via `CITY_DROP`, the same seeds; ~18 minutes a run):
+
+| Players | Rent payments a game, base → charters | Games (base / charters) | Spread, base → charters |
+|---|---|---|---|
+| 2 | 0.48 → 0.60 | 225 / 216 | 0.42 → 0.42 |
+| 3 | 1.10 → 1.38 | 135 / 133 | 0.51 → 0.49 |
+| 4 | 1.61 → 1.81 | 82 / 89 | 0.40 → 0.62 |
+
+Bots play 0.45 charters a game at 2 players and 0.68 at 3 (a short separate run of 74 and 47 games). Charter win indexes are all small-sample: Watch House 1.20 · 1.10 · 0.42, Assessor's Office 0.67 · 1.25 · 1.60.
+
+So: Rent is paid 12–25% more often, on top of the tenants' 50–80%. Charters are played about once in every two games, less than I hoped: the bots value them only through open ground, and they don't yet plan a charter *for* a tenant. The 4-player spread (0.62, with the Archbishop at 0.60) rests on 89 games, the same noise level that misled us before. Nothing is tuned on it.
+
+`tests/cs22-charters.js` (17 checks): Rent from a charter, charging and banking, Patent's Sceptre bonus, the Rent 4 cap, Ruin, Sexton's count, Common Rights' Leaf limit, the Watch House's reach, the Assessor's score, a tenant beside a chartered card, bot games. sim2 records `charters` per game. On the board every claimed Rent card now wears a red wax seal with its Rent; a chartered one hangs on a green ribbon.
+
+**Open questions.**
+- The 4-player run with charters: 1,000 games each way before reading the Archbishop's 0.60 or the 0.62 spread.
+- Bots that charter *for* their tenants' sake: chartering a rival-adjacent card is never planned.
+- Is `CS_RENTW` 0.4 right? Measure 0 / 0.4 / 0.8 on the base City Folio: it changes how often Market Halls get claimed.
+
 ## 30 November 2026 · 1.0-pre, tenants in the City
 
 **What was open.** The City Folio's finding was that *Rent zones more than it taxes*: bots paid it 0.3–0.8 times a game and built elsewhere. The wishlist's next item was cards that score for standing next to a rival's Rent card. This session added them, and on the way found out why nobody was standing there.

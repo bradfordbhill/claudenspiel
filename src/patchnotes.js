@@ -1,6 +1,12 @@
 /* Claudenspiel patch notes, newest first (Claudenspiel's own; Kartenspiel keeps its own in its repository).
    v must be new for each entry. Players who have played before see the newest one in a "What's new" window. */
 var KPatch = [
+  { v: 'cs-1.0-pre-charters', date: '1 December 2026', title: 'Charters', notes: [
+    'The City Folio grows to twenty-four cards: six <b>charters</b>, one a suit. Tenants wanted a landlord next door, and there seldom was one. Now any card you own can become one.',
+    '<b>Charter N</b>: a card you own gains Rent N. It charges rivals who build beside it and banks you 1◇ each time, like any Rent card, and tenants lease beside it. Rent never goes above 4, and a Ruined card loses its charter.',
+    '<b>Fair Charter</b> (Charter 1 and 2●), <b>Letters Patent</b> (Charter 2 on a Sceptre card, else 1; draw a card), <b>Watch House</b> (when placed, Charter 1 a card of yours next to it), <b>Sexton’s Fee</b> (Rent 1 per card buried under it, up to 3), <b>Common Rights</b> (Charter 1 a Leaf card; draw a card) and the <b>Assessor’s Office</b> (when placed, Charter 1; 1◇ for each Rent card you own).',
+    'Every claimed Rent card on the board now wears a red <b>wax seal</b> with its Rent, and a chartered one hangs on a green ribbon, so you can see the price of a square before you hover it.'
+  ] },
   { v: 'cs-1.0-pre-tenants', date: '30 November 2026', title: 'Tenants in the City', notes: [
     'The City Folio grows to eighteen cards: six <b>tenants</b>, one a suit. Rent kept rivals away; a tenant wants to stand right beside it. <b>Tenant N</b> scores N◇ for every ● of Rent its rival neighbours charge (up to 10◇): the dearer the square, the better.',
     'Place a tenant beside a rival’s Rent card and it <b>signs the lease</b>: it claims itself with a meeple, and you still have your claim. A tenant and its landlords can’t contest each other.',

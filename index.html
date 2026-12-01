@@ -960,6 +960,14 @@ svg.chron .wormline.win { stroke-width: 3; }
 .city-mark { display: inline-block; width: 9px; height: 8px; margin-left: 3px; vertical-align: 0; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%209%208%22%20shape-rendering%3D%22crispEdges%22%3E%3Crect%20width%3D%229%22%20height%3D%228%22%20fill%3D%22%232a2440%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%221%22%20width%3D%222%22%20height%3D%227%22%20fill%3D%22%23c8b48a%22%2F%3E%3Crect%20x%3D%227%22%20y%3D%221%22%20width%3D%222%22%20height%3D%227%22%20fill%3D%22%23c8b48a%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23c8b48a%22%2F%3E%3Crect%20x%3D%228%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23c8b48a%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%225%22%20height%3D%225%22%20fill%3D%22%23a89468%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%223%22%20height%3D%223%22%20fill%3D%22%232a2440%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a2440%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%221%22%20width%3D%221%22%20height%3D%222%22%20fill%3D%22%23e8b838%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23b01818%22%2F%3E%3C%2Fsvg%3E") no-repeat; background-size: 9px 8px; image-rendering: pixelated; }
 .card.big .city-mark { width: 18px; height: 16px; background-size: 18px 16px; }
 .foliobanner .city-mark { width: 27px; height: 24px; background-size: 27px 24px; flex: none; }
+
+/* The City Folio: Rent seals. A claimed Rent card wears a red wax seal with its Rent; a chartered card's seal hangs on a green ribbon. */
+.card .rentseal { position: absolute; right: 4px; top: 46px; width: 15px; height: 15px; line-height: 15px; text-align: center; font-size: 10px; font-weight: 700; color: #f6dc8c;
+  background: radial-gradient(circle at 35% 30%, #d0463a 0 30%, #9c1e1e 31% 70%, #6e1010 71%); border-radius: 50%; box-shadow: 0 0 0 1px #4a0a0a, 1px 1px 0 1px rgba(0,0,0,.35); pointer-events: auto; z-index: 2; }
+.card .rentseal.chartered::before, .card .rentseal.chartered::after { content: ''; position: absolute; top: 11px; width: 4px; height: 8px; background: #2f7a3f; z-index: -1; box-shadow: inset 0 -2px 0 #1d4f28; }
+.card .rentseal.chartered::before { left: 3px; transform: rotate(14deg); }
+.card .rentseal.chartered::after { right: 3px; transform: rotate(-14deg); }
+.fx.pop.charter { background: #f3e2b0; color: #7a1414; border-color: #9c1e1e; }
 </style></head><body><div id="app"></div><script>
 /* Kartenspiel — starter data. Card definitions are plain JSON so they can live in a db later. */
 var KData = (function () {
@@ -4738,7 +4746,7 @@ var KData = (function () {
   if (typeof process !== 'undefined' && process.env && process.env.RIVER_DROP) RIVER = RIVER.filter(function (d) { return process.env.RIVER_DROP.split(',').indexOf(d.id) < 0; });
   RIVER.forEach(function (d) { d.folio = 'river'; d.burn = RIVER_BURNS[d.id]; BURNS[d.id] = RIVER_BURNS[d.id]; });
   function withRiver(lib) { var have = {}; lib.forEach(function (d) { have[d.id] = 1; }); return lib.concat(RIVER.filter(function (d) { return !have[d.id]; })); }
-  // The City Folio (Claudenspiel 1.0): eighteen cards from the city at dawn, three a suit, opened by winning Act III. Its word
+  // The City Folio (Claudenspiel 1.0): twenty-four cards from the city at dawn, four a suit, opened by winning Act III. Its word
   // is *Rent*: a rival who places a card next to a Rent card pays that much ● more, and the Rent card's owner banks 1◇
   // (each of its owners, for a guild card). Unclaimed and Ruined cards collect nothing. So the city makes spaces that
   // cost: the best square on the board may be the one beside a rival's Market Hall, and you will pay to stand there.
@@ -4801,7 +4809,30 @@ var KData = (function () {
     c({ id: 'scriveners-lodging', name: 'Scriveners’ Lodging', suit: 'Tome', cost: 4, income: 1, mods: { tenant: 1 }, score: { kind: 'flat', n: 2 }, sees: { area: 'adjacent' },
       onPlay: [{ do: 'perGain', gain: 'draw', of: 'rentHere', n: 1, max: 2 }],
       text: 'Tenant 1: 1◇ per ● of rivals’ Rent next to it. Placed beside a rival’s Rent card, it claims itself. When placed, draw a card for each rival’s Rent card next to it (up to 2). 2◇.',
-      note: 'Clerks rent the attic over the counting house and copy out its leases by candlelight.' })
+      note: 'Clerks rent the attic over the counting house and copy out its leases by candlelight.' }),
+    // The charters (added 1 December 2026). A rival's claimed Rent card stood beside the square in only about a quarter of
+    // turns, so tenants had little to lease and Rent was rare. Charter N: a card you own gains Rent N (Rent never exceeds 4).
+    // Any card can become a landlord, cheaply, and the city fills with Rent for the tenants to find.
+    c({ id: 'fair-charter', name: 'Fair Charter', suit: 'Goblet', type: 'Action', cost: 3, copies: 2, onPlay: [{ do: 'charter', n: 1 }, { do: 'gainAP', n: 2 }],
+      text: 'Charter 1: a card you own gains Rent 1. Gain 2●.',
+      note: 'The king grants a fair on your green. Every stallholder pays, and the first day’s takings are yours.' }),
+    c({ id: 'letters-patent', name: 'Letters Patent', suit: 'Sceptre', type: 'Action', cost: 5, onPlay: [{ do: 'charter', n: 1, bonusSuit: 'Sceptre' }, { do: 'draw', n: 1 }],
+      text: 'Charter 1 a card you own, or Charter 2 if it is a Sceptre card. Draw a card.',
+      note: 'Sealed in green wax and read aloud on the steps. The crown’s own houses charge the crown’s own rates.' }),
+    c({ id: 'watch-house', name: 'Watch House', suit: 'Sword', cost: 5, income: 1, copies: 2, score: { kind: 'flat', n: 2 }, sees: { area: 'adjacent' },
+      onPlay: [{ do: 'charter', n: 1, area: 'adjacent' }],
+      text: 'When placed, Charter 1 a card you own next to it. 2◇.',
+      note: 'A lantern and two halberds at the corner. Whoever builds on the street pays for the watch.' }),
+    c({ id: 'sextons-fee', name: 'Sexton’s Fee', suit: 'Bone', type: 'Action', cost: 3, onPlay: [{ do: 'charter', perBuried: true, max: 3 }],
+      text: 'Charter a card you own: Rent 1 for each card buried under it (at least 1, up to 3).',
+      note: 'The dead lie under the floor, and the living pay to stand on it. The deeper the vault, the dearer the pew.' }),
+    c({ id: 'common-rights', name: 'Common Rights', suit: 'Leaf', type: 'Action', cost: 2, copies: 2, onPlay: [{ do: 'charter', n: 1, suit: 'Leaf' }, { do: 'draw', n: 1 }],
+      text: 'Charter 1 a Leaf card you own. Draw a card.',
+      note: 'Grazing on the common is free to the parish and a penny to everyone else.' }),
+    c({ id: 'assessors-office', name: 'Assessor’s Office', suit: 'Tome', cost: 6, income: 1, score: { kind: 'perRentOwned', n: 1, max: 5 },
+      onPlay: [{ do: 'charter', n: 1 }],
+      text: 'When placed, Charter 1 a card you own. 1◇ for each Rent card you own (up to 5◇).',
+      note: 'Every house in the city is written down here, and what it owes. The assessor’s own house owes nothing.' })
   ];
   var CITY_BURNS = {
     'market-hall': [{ k: 'coin', n: 4 }], 'tavern-row': [{ k: 'coin', n: 3 }],
@@ -4812,7 +4843,10 @@ var KData = (function () {
     'bell-tower': [{ k: 'draw', n: 2 }], 'notary': [{ k: 'draw', n: 2 }],
     'pie-stall': [{ k: 'coin', n: 2 }], 'journeymens-lodge': [{ k: 'cheap', n: 3 }, { k: 'coin', n: 1 }],
     'billet': [{ k: 'ward' }], 'almshouse': [{ k: 'bury' }],
-    'window-box': [{ k: 'coin', n: 2 }], 'scriveners-lodging': [{ k: 'draw', n: 1 }]
+    'window-box': [{ k: 'coin', n: 2 }], 'scriveners-lodging': [{ k: 'draw', n: 1 }],
+    'fair-charter': [{ k: 'coin', n: 2 }], 'letters-patent': [{ k: 'bank', n: 1 }],
+    'watch-house': [{ k: 'ward' }], 'sextons-fee': [{ k: 'bury' }],
+    'common-rights': [{ k: 'draw', n: 1 }], 'assessors-office': [{ k: 'draw', n: 2 }]
   };
   if (typeof process !== 'undefined' && process.env && process.env.CITY_DROP) CITY = CITY.filter(function (d) { return process.env.CITY_DROP.split(',').indexOf(d.id) < 0; });
   CITY.forEach(function (d) { d.folio = 'city'; d.burn = CITY_BURNS[d.id]; BURNS[d.id] = CITY_BURNS[d.id]; });
@@ -4951,12 +4985,15 @@ var KEngine = (function () {
   // A card works only if it is on top, not Ruined and not covered by a Curse.
   function active(st, k) { var u = top(st, k); return u && !st.cards[u].ruined && !isCovered(st, k); }
   // The City Folio. Rent: the claimed, active Rent cards next to k that player p doesn't own, each with its Rent in ●.
+  // A card's Rent: its printed Rent plus any Charters on it (st.cards[u].charter), never more than RENT_MAX.
+  var RENT_MAX = 4;
+  function rentOf(st, u) { if (!u) return 0; var r = +((def(st, u).mods || {}).rent || 0) + (+st.cards[u].charter || 0); return Math.min(RENT_MAX, r); }
   function rentsAt(st, k, p) {
-    var out = []; n4(k).forEach(function (x) { if (!active(st, x)) return; var u = top(st, x), r = +((def(st, u).mods || {}).rent || 0), cl = st.cards[u].claimants;
+    var out = []; n4(k).forEach(function (x) { if (!active(st, x)) return; var u = top(st, x), r = rentOf(st, u), cl = st.cards[u].claimants;
       if (r > 0 && cl.length && cl.indexOf(p) < 0) out.push({ k: x, u: u, rent: r, owners: cl.slice() }); });
     return out;
   }
-  function isRent(st, k) { var u = top(st, k); return !!u && active(st, k) && +((def(st, u).mods || {}).rent || 0) > 0; }
+  function isRent(st, k) { var u = top(st, k); return !!u && active(st, k) && rentOf(st, u) > 0; }
   // City Wall: a card is behind the wall when an active City Wall next to it shares an owner with it.
   // A Billet (mods.billet) is warded too while it stands beside a rival's Rent card: the landlord's watch keeps its tenants.
   function walled(st, k) {
@@ -5051,6 +5088,7 @@ var KEngine = (function () {
         var other = o ? keys(st).filter(function (x) { return kb.indexOf(x) < 0; }).reduce(function (a, x) { return a + st.board[x].length - 1; }, 0) : 0;
         return n * own + m * (st.board[k].length - 1) + Math.floor(o * other);
       }
+      case 'perRentOwned': return capped(s, n * kingdom(st, p).filter(function (x) { return isRent(st, x); }).length);   // Assessor's Office
       case 'perDistinctSuitInKingdom':
         // Claudenspiel: m more when all six suits are there (Observatory).
         var ss = {}; kingdom(st, p).forEach(function (x) { suitsOf(st, top(st, x)).forEach(function (q) { ss[q] = 1; }); }); var nd = Object.keys(ss).length; return n * nd + (m && nd >= SUITS.length ? m : 0);
@@ -5569,6 +5607,23 @@ var KEngine = (function () {
         return pend(res, { kind: 'cell', options: t, prompt: 'Choose a card to Ruin.', verb: 'ruin', optional: !!s.optional });
       }
       if (ans) { ruinAt(st, ans, res.player, 'ruin'); affect(res, ans); res.ctx.ruined = true; if (s.asCurse) res.ctx.curseTarget = ans; }
+      return 'done';
+    },
+    // The City Folio's Charters: a claimed card of yours gains Rent (s.n; s.bonusSuit adds one for that suit; s.perBuried
+    // charters one per card buried under it, at least 1, up to s.max). s.area narrows where (default: your Kingdom).
+    charter: function (st, res, s, ans) {
+      var amount = function (k) { var u = top(st, k), n = +s.n || 1;
+        if (s.perBuried) n = Math.max(1, Math.min(+s.max || 3, st.board[k].length - 1 - (isCovered(st, k) ? 1 : 0)));
+        if (s.bonusSuit && hasSuit(st, u, s.bonusSuit)) n++; return n; };
+      if (ans === undefined) {
+        var t = targets(st, res, { area: s.area || 'kingdom' }, 'owned').filter(function (k) { var u = top(st, k);
+          return st.cards[u].claimants.indexOf(res.player) >= 0 && (!s.suit || hasSuit(st, u, s.suit)) && rentOf(st, u) < RENT_MAX && !isFoundation(st, u); });
+        if (!t.length) { log(st, 'No card to charter.'); return 'done'; }
+        return pend(res, { kind: 'cell', options: t, prompt: 'Choose a card of yours to charter: it gains Rent.', verb: 'charter', optional: !!s.optional, amounts: t.map(amount) });
+      }
+      if (ans) { var u = top(st, ans), base = +((def(st, u).mods || {}).rent || 0), had = +st.cards[u].charter || 0, add = amount(ans);
+        st.cards[u].charter = Math.max(0, Math.min(RENT_MAX - base, had + add)); affect(res, ans); st.charters = (st.charters || 0) + 1;
+        log(st, st.players[res.player].name + ' charters ' + rawDef(st, u).name + ': Rent ' + rentOf(st, u) + '.'); }
       return 'done';
     },
     setSuit: function (st, res, s, ans) {
@@ -6718,7 +6773,7 @@ var KEngine = (function () {
     var lu = top(st, st.turn.lastKey), lm = lu ? def(st, lu).mods || {} : {};
     return n4(st.turn.lastKey).filter(function (k) {
       var u = top(st, k); if (!u) return false; var c = st.cards[u], m = def(st, u).mods || {};
-      if ((lm.tenant && +m.rent > 0) || (+lm.rent > 0 && m.tenant)) return false;   // the City Folio's lease: a tenant and its landlord never contest each other
+      if ((lm.tenant && rentOf(st, u) > 0) || (rentOf(st, lu) > 0 && m.tenant)) return false;   // the City Folio's lease: a tenant and its landlord never contest each other
       return !c.ruined && !unclaimable(st, u) && !isCovered(st, k) && c.claimants.length === 1 && c.claimants[0] !== p && !c.fixed && !c.ascended && !hallowed(st, k) && !shrinePeace(st, k) && !warded(st, k);
     });
   }
@@ -6741,7 +6796,7 @@ var KEngine = (function () {
     burnBlock: burnBlock, BURN: BURN, burnSteps: burnSteps, burnText: burnText, defBurn: defBurn, defBurnText: defBurnText, burnStepText: burnStepText, burnNeedsCell: burnNeedsCell, burnGain: burnGain, warded: warded, legalCells: legalCells, needsPlacement: needsPlacement, protectedStack: protectedStack, funds: funds, curseFx: curseFx, hasSuit: hasSuit, onSuitBuried: onSuitBuried, valueParts: valueParts, bankedBreakdown: bankedBreakdown, abilityReady: abilityReady, isFree: isFree, untargetable: untargetable, playBlock: playBlock, sight: sight, bounds: bounds, top: top, keys: keys, def: def, rawDef: rawDef,
     suitOf: suitOf, isCursed: isCursed, isCovered: isCovered, noIncome: noIncome, overwhelmCount: overwhelmCount, enemies: enemies,
     shrinePeace: shrinePeace, groundsAround: groundsAround, archInfo: archInfo, largestRegion: largestRegion, isGrounds: isGrounds, CLAIM_PRICE: CLAIM_PRICE, CONTEST_PRICE: CONTEST_PRICE, contestOptions: contestOptions, lineRun: lineRun, longestLine: longestLine, downRun: downRun, colAll: colAll, ferryable: ferryable, BANK_RATE: BANK_RATE, BANK_MAX: BANK_MAX, kingdom: kingdom, claimOptions: claimOptions, redact: redact, cardIncome: cardIncome, n4: n4, K: K, XY: XY, SUITS: SUITS,
-    OMENS: OMENS, OMEN_DECK: OMEN_DECK, STRIKE_PRICE: STRIKE_PRICE, STRIKE_WOUND: STRIKE_WOUND, LAUREL: LAUREL, laurelOf: laurelOf, wormForecast: wormForecast, wormGrowth: wormGrowth, leaders: leaders, finestCard: finestCard, rentsAt: rentsAt, isRent: isRent, tenantBonus: tenantBonus, walled: walled,
+    OMENS: OMENS, OMEN_DECK: OMEN_DECK, STRIKE_PRICE: STRIKE_PRICE, STRIKE_WOUND: STRIKE_WOUND, LAUREL: LAUREL, laurelOf: laurelOf, wormForecast: wormForecast, wormGrowth: wormGrowth, leaders: leaders, finestCard: finestCard, rentsAt: rentsAt, rentOf: rentOf, RENT_MAX: RENT_MAX, isRent: isRent, tenantBonus: tenantBonus, walled: walled,
     COMMISSIONS: COMMISSIONS, COMM_IDS: COMM_IDS, commissionsOf: commissionsOf, commProgress: commProgress, commScore: commScore, openSeals: openSeals
   };
 })();
@@ -6822,6 +6877,8 @@ var KBots = (function () {
     if(pd.kind==='cell'&&p===me&&pd.verb==='ferry'){ // The Ferry: try every card and landing, keep the best (or none)
       let best=null,bv=0.5; for(const k of pd.options){ const n=ap(st,{t:'answer',v:k}); if(!n||!n.pending) continue; for(const to of n.pending.options){ const m=ap(n,{t:'answer',v:to}); if(!m) continue; const e=evalState(st,m,me,strat); if(e>bv){bv=e;best=k;} } } return best; }
     if(pd.kind==='cell'&&p===me&&pd.verb==='move'&&st.res&&st.res.sub&&st.res.sub.stage==='to') return trial(st,me,strat,pd.options.concat([null]));
+    if(pd.kind==='cell'&&pd.verb==='charter'){ // The City's Charters: the card of ours with the most open ground beside it, where rivals will build (and pay)
+      let best=pd.options[0],bv=-1e9; pd.options.forEach((k,i)=>{ const v=E.n4(k).filter(x=>!E.top(st,x)).length*2+(pd.amounts?pd.amounts[i]:1)*1.5+0.1*E.cardValue(st,k,p); if(v>bv){bv=v;best=k;} }); return best; }
     if(pd.kind==='cell'){ const opts=pd.options;
       if((strat==='warlord'||strat==='gsim')&&p===me&&pd.verb!=='bury'&&opts.length<=12){ v=trial(st,me,strat,opts.concat(pd.optional?[null]:[])); }
       else if(pd.verb==='ruin'||pd.verb==='curse'||(pd.verb==='target'&&p===me)){
@@ -6874,10 +6931,16 @@ var KBots = (function () {
   function commEval(st,p){ if(!st.opts.commissions||st.sealsOpen||!COMM_W) return 0; let v=0;
     for(const c of E.commissionsOf(st,p)) v+= c.sealed?COMM_GUESS : c.done?c.value : 0.6*c.value*(c.have/c.need)*(c.have/c.need);
     return COMM_W*v; }
+  // The City Folio: a claimed Rent card of p's with open ground beside it will bank 1◇ each time a rival builds there.
+  // RENT_W◇ per open neighbour (two at most a card), so Charters and landlords are worth something before anyone pays.
+  const RENT_W=+(typeof process!=='undefined'&&process.env&&process.env.CS_RENTW!=null?process.env.CS_RENTW:0.4);
+  function rentPotential(st,p){ if(!RENT_W||!st.opts.city) return 0; let v=0;
+    for(const k of E.kingdom(st,p)){ if(!E.isRent(st,k)) continue; v+=Math.min(2,E.n4(k).filter(x=>!E.top(st,x)).length); }
+    return v; }
   function evalState0(st0,st,p,strat){
     const rem=6, g=profile(st,p);
     // Claudenspiel: SAFETY weighs the bot's own cards at risk of Overwhelm (CS_SAFETY in the simulator; 0 by default).
-    let mine=(tot(st,p)-tot(st0,p)) + 0.5*(E.income(st,p)-E.income(st0,p))*rem/3 + (goal(st,p)-goal(st0,p)) + SAFETY*(danger(st0,p)-danger(st,p)) + (commEval(st,p)-commEval(st0,p));
+    let mine=(tot(st,p)-tot(st0,p)) + RENT_W*(rentPotential(st,p)-rentPotential(st0,p)) + 0.5*(E.income(st,p)-E.income(st0,p))*rem/3 + (goal(st,p)-goal(st0,p)) + SAFETY*(danger(st0,p)-danger(st,p)) + (commEval(st,p)-commEval(st0,p));
     if(g&&g.war&&strat!=='warlord') mine+=2*(ruinsBy(st,p)-ruinsBy(st0,p)) + 1*(pressure(st,p)-pressure(st0,p)) + 0.15*((st.players[p].reserve||0)-(st0.players[p].reserve||0));
     if(strat==='warlord') return mine + 3*(ruinsBy(st,p)-ruinsBy(st0,p)) + 1.5*(pressure(st,p)-pressure(st0,p)) + 0.25*((st.players[p].reserve||0)-(st0.players[p].reserve||0))
       - 0.5*(oppSum(st,p,tot)-oppSum(st0,p,tot));
@@ -7443,6 +7506,12 @@ if (typeof module !== 'undefined') module.exports = KCardArt;
 /* Claudenspiel patch notes, newest first (Claudenspiel's own; Kartenspiel keeps its own in its repository).
    v must be new for each entry. Players who have played before see the newest one in a "What's new" window. */
 var KPatch = [
+  { v: 'cs-1.0-pre-charters', date: '1 December 2026', title: 'Charters', notes: [
+    'The City Folio grows to twenty-four cards: six <b>charters</b>, one a suit. Tenants wanted a landlord next door, and there seldom was one. Now any card you own can become one.',
+    '<b>Charter N</b>: a card you own gains Rent N. It charges rivals who build beside it and banks you 1◇ each time, like any Rent card, and tenants lease beside it. Rent never goes above 4, and a Ruined card loses its charter.',
+    '<b>Fair Charter</b> (Charter 1 and 2●), <b>Letters Patent</b> (Charter 2 on a Sceptre card, else 1; draw a card), <b>Watch House</b> (when placed, Charter 1 a card of yours next to it), <b>Sexton’s Fee</b> (Rent 1 per card buried under it, up to 3), <b>Common Rights</b> (Charter 1 a Leaf card; draw a card) and the <b>Assessor’s Office</b> (when placed, Charter 1; 1◇ for each Rent card you own).',
+    'Every claimed Rent card on the board now wears a red <b>wax seal</b> with its Rent, and a chartered one hangs on a green ribbon, so you can see the price of a square before you hover it.'
+  ] },
   { v: 'cs-1.0-pre-tenants', date: '30 November 2026', title: 'Tenants in the City', notes: [
     'The City Folio grows to eighteen cards: six <b>tenants</b>, one a suit. Rent kept rivals away; a tenant wants to stand right beside it. <b>Tenant N</b> scores N◇ for every ● of Rent its rival neighbours charge (up to 10◇): the dearer the square, the better.',
     'Place a tenant beside a rival’s Rent card and it <b>signs the lease</b>: it claims itself with a meeple, and you still have your claim. A tenant and its landlords can’t contest each other.',
@@ -8914,7 +8983,8 @@ var CSTerrain = (function () {
         if (c.ascended && !c0.ascended) { ev.push({ t: 'note', k: k, text: 'Ascended!', cls: 'asc' }); ev.push({ t: 'ascend', k: k }); }
         if (E.isCursed(b, k) && !E.isCursed(a, k)) ev.push({ t: 'cursed', k: k });
         if ((c.dtok || 0) < (c0.dtok || 0)) ev.push({ t: 'note', k: k, text: 'Defended!', cls: 'def' });
-        if ((c.dtok || 0) > (c0.dtok || 0)) ev.push({ t: 'note', k: k, text: '+1 Defense', cls: 'def' }); });
+        if ((c.dtok || 0) > (c0.dtok || 0)) ev.push({ t: 'note', k: k, text: '+1 Defense', cls: 'def' });
+        if ((c.charter || 0) > (c0.charter || 0)) ev.push({ t: 'note', k: k, text: 'Chartered: Rent ' + E.rentOf(b, u), cls: 'charter' }); });
       E.keys(b).forEach(function (k) { var u = topUid(b, k), c = b.cards[u], c0 = a.cards[u]; if (c.ruined && c0 && !c0.ruined) ev.push({ t: 'crumble', k: k, over: c.overwhelmed, suit: E.suitOf(b, u), found: E.rawDef(b, u).type === 'Foundation' }); });
       // ◇ gains: per card for its owner, plus banked tokens attributed to cards
       var va = valuesByUid(a), vb = valuesByUid(b), given = b.players.map(function () { return 0; });
@@ -9270,6 +9340,8 @@ var CSTerrain = (function () {
     if (stack.length > 1) h += '<span class="stackn" title="' + (stack.length - 1) + ' card(s) underneath">+' + (stack.length - 1) + '</span>';
     if (c.dtok > 0 && !ruined) h += '<span class="defb" title="' + c.dtok + ' Defense token' + (c.dtok > 1 ? 's' : '') + ': each one stops a Ruin or Curse">' + shieldStack(c.dtok) + (c.dtok > 4 ? '<b>' + c.dtok + '</b>' : '') + '</span>';
     if (!ruined && (c.apBonus || c.vpBonus || c.decay || E.protectedStack(st, k))) h += '<span class="bonusb">' + (E.protectedStack(st, k) && !E.warded(st, k) ? '⚑' : '') + (c.vpBonus ? '+' + c.vpBonus + '◇' : '') + (c.apBonus ? '+' + c.apBonus + '●' : '') + (c.decay ? ' ☠' + c.decay : '') + '</span>';
+    // The City Folio: a claimed Rent card wears a wax seal with its Rent; a chartered one a ribboned seal.
+    if (!ruined && c.claimants.length && E.isRent(st, k)) { var rr = E.rentOf(st, u); h += '<span class="rentseal' + (c.charter ? ' chartered' : '') + '" title="Rent ' + rr + (c.charter ? ' (chartered +' + c.charter + ')' : '') + ': a rival who builds next to it pays ' + rr + '● more, and its owner banks 1◇">' + rr + '</span>'; }
     if (!ruined && E.warded(st, k)) h += '<span class="ward" title="Warded until ' + esc(st.players[st.wards[u]] ? st.players[st.wards[u]].name : 'its owner') + '’s next turn: it can’t be Ruined, Overwhelmed, contested or Cursed"></span>';
     if (!ruined && !E.isGrounds(st, u) && E.shrinePeace(st, k)) h += '<span class="sanct" title="The Shrine’s peace: next to a Shrine, it can’t be contested or Cursed"></span>';
     if (E.isCursed(st, k) && !ruined && !E.isCovered(st, k)) h += '<span class="hex" title="Cursed"></span>';
@@ -9579,6 +9651,7 @@ var CSTerrain = (function () {
     if (c.suit) info.push('Suit changed from ' + E.rawDef(st, u).suit + ' to ' + c.suit + '.');
     info.push('Owner: ' + (c.claimants.length ? c.claimants.map(function (p) { return st.players[p].name; }).join(', ') : 'unclaimed'));
     var oc = E.overwhelmCount(st, k); if (oc && !c.ruined) info.push('Enemy neighbors: ' + oc.n + ' of ' + oc.th + ' (enemies: ' + E.enemies(st, E.suitOf(st, u)).join(', ') + ').');
+    if (c.charter) info.push('Chartered: Rent +' + c.charter + ' (Rent ' + E.rentOf(st, u) + ' in all).');
     if (c.tokens) info.push('Tokens on card: ' + c.tokens);
     if (c.dtok > 0) info.push('Defense tokens: ' + c.dtok + ' (each stops one Ruin or Curse).');
     if (c.apBonus) info.push('Permanent bonus: +' + c.apBonus + '● per turn.');
@@ -9908,7 +9981,7 @@ var CSTerrain = (function () {
         : '<label class="muted"><i class="folio-mark" style="filter:grayscale(1)"></i> The Pilgrim’s Folio 🔒</label><span class="small muted">Twelve new cards. Win every stop of Act I of the campaign to open it.</span>') +
       (riverOpen() ? '<label><i class="river-mark"></i> The River Folio</label><label><input type="checkbox" data-set="river"' + (riverOn() ? ' checked' : '') + '> Shuffle in twelve cards from the river towns (' + D.RIVER.reduce(function (a, c) { return a + c.copies; }, 0) + ' copies): downstream and upstream, a mill, a tollhouse, a fire ship, a ferry. See them in the Library</label>'
         : '<label class="muted"><i class="river-mark" style="filter:grayscale(1)"></i> The River Folio 🔒</label><span class="small muted">Twelve more cards. Win every town of Act II of the campaign to open it.</span>') +
-      (cityOpen() ? '<label><i class="city-mark"></i> The City Folio</label><label><input type="checkbox" data-set="city"' + (cityOn() ? ' checked' : '') + '> Shuffle in eighteen cards from the city at dawn (' + D.CITY.reduce(function (a, c) { return a + c.copies; }, 0) + ' copies): Rent, tenants, guilds and a wall. See them in the Library</label>'
+      (cityOpen() ? '<label><i class="city-mark"></i> The City Folio</label><label><input type="checkbox" data-set="city"' + (cityOn() ? ' checked' : '') + '> Shuffle in twenty-four cards from the city at dawn (' + D.CITY.reduce(function (a, c) { return a + c.copies; }, 0) + ' copies): Rent, tenants, charters, guilds and a wall. See them in the Library</label>'
         : '<label class="muted"><i class="city-mark" style="filter:grayscale(1)"></i> The City Folio 🔒</label><span class="small muted">Eighteen more cards. Win every quarter of Act III to open it.</span>') +
       '</div></fieldset>';
     var dup = {}, bad = false; for (var j = 0; j < setup.n; j++) { if (dup[setup.players[j].arch]) bad = true; dup[setup.players[j].arch] = 1; }
@@ -10212,7 +10285,7 @@ var CSTerrain = (function () {
       'Type <select data-lib="type"><option value="">All</option>' + D.TYPES.map(function (s) { return '<option' + (L.type === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
       'Cards <select data-lib="folio"><option value="">Library</option><option value="pilgrim"' + (L.folio === 'pilgrim' ? ' selected' : '') + '>The Pilgrim’s Folio</option><option value="river"' + (L.folio === 'river' ? ' selected' : '') + '>The River Folio</option><option value="city"' + (L.folio === 'city' ? ' selected' : '') + '>The City Folio</option></select>' +
       '<span class="grow" style="flex:1"></span><a class="btn" href="' + (ONLINE ? 'dithry/#cards' : 'dithry.html#cards') + '" target="_blank" rel="noopener" title="Paint the cards’ faces in Dithry">Paint cards</a><button class="btn" data-act="suits">Suit wheel</button>' + (ONLINE ? '<span class="muted small">' + app.lib.length + ' cards</span>' : '<button class="btn" data-act="newCard">New card</button><button class="btn" data-act="exportLib">Export…</button><button class="btn" data-act="importLib">Import…</button><button class="btn" data-act="restoreAsk">Restore starter cards…</button>') + '</div>';
-    if (L.folio === 'city') h += '<div class="foliobanner"><i class="city-mark"></i><span class="small"><b>The City Folio</b> · eighteen cards from the city at dawn, three a suit. Its word is <i>Rent</i>: a rival who places a card next to a claimed Rent card pays that much ● more, and its owner banks 1◇. Its answer is <i>Tenant</i>: a tenant scores for every ● of Rent charged around it, and claims itself when placed beside a rival’s Rent card. ' +
+    if (L.folio === 'city') h += '<div class="foliobanner"><i class="city-mark"></i><span class="small"><b>The City Folio</b> · twenty-four cards from the city at dawn, three a suit. Its word is <i>Rent</i>: a rival who places a card next to a claimed Rent card pays that much ● more, and its owner banks 1◇. Its answer is <i>Tenant</i>: a tenant scores for every ● of Rent charged around it, and claims itself when placed beside a rival’s Rent card. Its grant is the <i>Charter</i>: any card you own can become a landlord. ' +
       (cityOpen() ? 'Open: switch it on under Folios in New game.' : '🔒 Win every quarter of Act III of the campaign to play with these.') + ' Folio cards are fixed: the card builder can’t change them.</span></div>';
     else if (L.folio === 'river') h += '<div class="foliobanner"><i class="river-mark"></i><span class="small"><b>The River Folio</b> · twelve cards from the river towns, two a suit. Its word is <i>downstream</i>: the river runs north to south, and a card’s downstream is the unbroken run of cards straight south of it (upstream, the run north). A Ruin breaks it. ' +
       (riverOpen() ? 'Open: switch it on under Folios in New game.' : '🔒 Win every town of Act II of the campaign to play with these.') + ' Folio cards are fixed: the card builder can’t change them.</span></div>';
@@ -10429,6 +10502,7 @@ var CSTerrain = (function () {
       { id: 'city', title: 'The City Folio', html: '<p>Eighteen cards from the city at dawn, three a suit, opened by winning every quarter of Act III. Switch them on under <b>Folios</b> on the New game page. They carry a small pixel gate <i class="city-mark"></i> after their name, and mix with the other folios.</p><ul>' +
         '<li>Their word is <b>Rent</b>. A rival who places a card next to a claimed Rent card pays its Rent in ● on top of the cost (the space shows the higher price), and the Rent card’s owner banks 1◇. Owners pay no Rent to their own cards; unclaimed or Ruined cards charge nothing.</li>' +
         '<li><b>Tenants</b> answer it. <b>Tenant N</b> scores N◇ for every ● of Rent that rivals’ claimed Rent cards next to it charge (up to 10◇), so the dearest square is the best one. A tenant placed beside a rival’s Rent card <b>signs the lease</b>: it claims itself with a meeple, and your claim for the turn is still free. A tenant and the Rent cards beside it can’t contest each other. <i>Pie Stall</i> and <i>Journeymen’s Lodge</i> (Tenant 2), <i>Window Box</i> (Tenant 1, and the Leaf cards next to it), <i>Almshouse</i> (Tenant 1, and your buried cards), <i>Scriveners’ Lodging</i> (Tenant 1, draws a card per landlord when placed) and the <i>Garrison Billet</i> (Tenant 1, warded while it stands beside a rival’s Rent card, so not even the Bailiff can evict it). A Guildhall you have joined is your own, not your landlord.</li>' +
+        '<li><b>Charters</b> spread Rent. <b>Charter N</b>: a card you own gains Rent N (it wears a seal with its Rent; Rent never goes above 4, and a Ruined card loses it). <i>Fair Charter</i> (Charter 1, gain 2●), <i>Letters Patent</i> (Charter 1, or 2 on a Sceptre card; draw a card), <i>Watch House</i> (when placed, Charter 1 a card of yours next to it), <i>Sexton’s Fee</i> (Rent 1 per card buried under it, up to 3), <i>Common Rights</i> (Charter 1 a Leaf card; draw a card) and the <i>Assessor’s Office</i> (when placed, Charter 1; 1◇ for each Rent card you own). A chartered card is a Rent card in every way: tenants lease beside it and the Bailiff calls from it.</li>' +
         '<li><i>Market Hall</i> (Rent 2) scores the different players around it, <i>Counting House</i> (Rent 3) the rival cards around it, <i>Debtors’ Prison</i> (Rent 2) the Ruins, <i>Physic Garden</i> (Rent 1) the Leaf cards next to it, <i>Paupers’ Field</i> (Rent 1) your buried cards.</li>' +
         '<li><b>Guilds:</b> the <i>Guildhall</i> (Rent 2) and the <i>Allotments</i> can be claimed by any number of players, even when already claimed. Every claimant owns them and scores them in full; members pay the Guildhall no Rent, and every member banks when an outsider pays it.</li>' +
         '<li><i>City Wall</i> goes only east or west of a card; your cards next to it can’t be Ruined, contested or Cursed (Overwhelm still works). <i>Bell Tower</i> scores 1◇ for every four cards on the board.</li>' +

@@ -126,12 +126,15 @@ var KEngine = (function () {
   // A card works only if it is on top, not Ruined and not covered by a Curse.
   function active(st, k) { var u = top(st, k); return u && !st.cards[u].ruined && !isCovered(st, k); }
   // The City Folio. Rent: the claimed, active Rent cards next to k that player p doesn't own, each with its Rent in ●.
+  // A card's Rent: its printed Rent plus any Charters on it (st.cards[u].charter), never more than RENT_MAX.
+  var RENT_MAX = 4;
+  function rentOf(st, u) { if (!u) return 0; var r = +((def(st, u).mods || {}).rent || 0) + (+st.cards[u].charter || 0); return Math.min(RENT_MAX, r); }
   function rentsAt(st, k, p) {
-    var out = []; n4(k).forEach(function (x) { if (!active(st, x)) return; var u = top(st, x), r = +((def(st, u).mods || {}).rent || 0), cl = st.cards[u].claimants;
+    var out = []; n4(k).forEach(function (x) { if (!active(st, x)) return; var u = top(st, x), r = rentOf(st, u), cl = st.cards[u].claimants;
       if (r > 0 && cl.length && cl.indexOf(p) < 0) out.push({ k: x, u: u, rent: r, owners: cl.slice() }); });
     return out;
   }
-  function isRent(st, k) { var u = top(st, k); return !!u && active(st, k) && +((def(st, u).mods || {}).rent || 0) > 0; }
+  function isRent(st, k) { var u = top(st, k); return !!u && active(st, k) && rentOf(st, u) > 0; }
   // City Wall: a card is behind the wall when an active City Wall next to it shares an owner with it.
   // A Billet (mods.billet) is warded too while it stands beside a rival's Rent card: the landlord's watch keeps its tenants.
   function walled(st, k) {
@@ -226,6 +229,7 @@ var KEngine = (function () {
         var other = o ? keys(st).filter(function (x) { return kb.indexOf(x) < 0; }).reduce(function (a, x) { return a + st.board[x].length - 1; }, 0) : 0;
         return n * own + m * (st.board[k].length - 1) + Math.floor(o * other);
       }
+      case 'perRentOwned': return capped(s, n * kingdom(st, p).filter(function (x) { return isRent(st, x); }).length);   // Assessor's Office
       case 'perDistinctSuitInKingdom':
         // Claudenspiel: m more when all six suits are there (Observatory).
         var ss = {}; kingdom(st, p).forEach(function (x) { suitsOf(st, top(st, x)).forEach(function (q) { ss[q] = 1; }); }); var nd = Object.keys(ss).length; return n * nd + (m && nd >= SUITS.length ? m : 0);
@@ -744,6 +748,23 @@ var KEngine = (function () {
         return pend(res, { kind: 'cell', options: t, prompt: 'Choose a card to Ruin.', verb: 'ruin', optional: !!s.optional });
       }
       if (ans) { ruinAt(st, ans, res.player, 'ruin'); affect(res, ans); res.ctx.ruined = true; if (s.asCurse) res.ctx.curseTarget = ans; }
+      return 'done';
+    },
+    // The City Folio's Charters: a claimed card of yours gains Rent (s.n; s.bonusSuit adds one for that suit; s.perBuried
+    // charters one per card buried under it, at least 1, up to s.max). s.area narrows where (default: your Kingdom).
+    charter: function (st, res, s, ans) {
+      var amount = function (k) { var u = top(st, k), n = +s.n || 1;
+        if (s.perBuried) n = Math.max(1, Math.min(+s.max || 3, st.board[k].length - 1 - (isCovered(st, k) ? 1 : 0)));
+        if (s.bonusSuit && hasSuit(st, u, s.bonusSuit)) n++; return n; };
+      if (ans === undefined) {
+        var t = targets(st, res, { area: s.area || 'kingdom' }, 'owned').filter(function (k) { var u = top(st, k);
+          return st.cards[u].claimants.indexOf(res.player) >= 0 && (!s.suit || hasSuit(st, u, s.suit)) && rentOf(st, u) < RENT_MAX && !isFoundation(st, u); });
+        if (!t.length) { log(st, 'No card to charter.'); return 'done'; }
+        return pend(res, { kind: 'cell', options: t, prompt: 'Choose a card of yours to charter: it gains Rent.', verb: 'charter', optional: !!s.optional, amounts: t.map(amount) });
+      }
+      if (ans) { var u = top(st, ans), base = +((def(st, u).mods || {}).rent || 0), had = +st.cards[u].charter || 0, add = amount(ans);
+        st.cards[u].charter = Math.max(0, Math.min(RENT_MAX - base, had + add)); affect(res, ans); st.charters = (st.charters || 0) + 1;
+        log(st, st.players[res.player].name + ' charters ' + rawDef(st, u).name + ': Rent ' + rentOf(st, u) + '.'); }
       return 'done';
     },
     setSuit: function (st, res, s, ans) {
@@ -1893,7 +1914,7 @@ var KEngine = (function () {
     var lu = top(st, st.turn.lastKey), lm = lu ? def(st, lu).mods || {} : {};
     return n4(st.turn.lastKey).filter(function (k) {
       var u = top(st, k); if (!u) return false; var c = st.cards[u], m = def(st, u).mods || {};
-      if ((lm.tenant && +m.rent > 0) || (+lm.rent > 0 && m.tenant)) return false;   // the City Folio's lease: a tenant and its landlord never contest each other
+      if ((lm.tenant && rentOf(st, u) > 0) || (rentOf(st, lu) > 0 && m.tenant)) return false;   // the City Folio's lease: a tenant and its landlord never contest each other
       return !c.ruined && !unclaimable(st, u) && !isCovered(st, k) && c.claimants.length === 1 && c.claimants[0] !== p && !c.fixed && !c.ascended && !hallowed(st, k) && !shrinePeace(st, k) && !warded(st, k);
     });
   }
@@ -1916,7 +1937,7 @@ var KEngine = (function () {
     burnBlock: burnBlock, BURN: BURN, burnSteps: burnSteps, burnText: burnText, defBurn: defBurn, defBurnText: defBurnText, burnStepText: burnStepText, burnNeedsCell: burnNeedsCell, burnGain: burnGain, warded: warded, legalCells: legalCells, needsPlacement: needsPlacement, protectedStack: protectedStack, funds: funds, curseFx: curseFx, hasSuit: hasSuit, onSuitBuried: onSuitBuried, valueParts: valueParts, bankedBreakdown: bankedBreakdown, abilityReady: abilityReady, isFree: isFree, untargetable: untargetable, playBlock: playBlock, sight: sight, bounds: bounds, top: top, keys: keys, def: def, rawDef: rawDef,
     suitOf: suitOf, isCursed: isCursed, isCovered: isCovered, noIncome: noIncome, overwhelmCount: overwhelmCount, enemies: enemies,
     shrinePeace: shrinePeace, groundsAround: groundsAround, archInfo: archInfo, largestRegion: largestRegion, isGrounds: isGrounds, CLAIM_PRICE: CLAIM_PRICE, CONTEST_PRICE: CONTEST_PRICE, contestOptions: contestOptions, lineRun: lineRun, longestLine: longestLine, downRun: downRun, colAll: colAll, ferryable: ferryable, BANK_RATE: BANK_RATE, BANK_MAX: BANK_MAX, kingdom: kingdom, claimOptions: claimOptions, redact: redact, cardIncome: cardIncome, n4: n4, K: K, XY: XY, SUITS: SUITS,
-    OMENS: OMENS, OMEN_DECK: OMEN_DECK, STRIKE_PRICE: STRIKE_PRICE, STRIKE_WOUND: STRIKE_WOUND, LAUREL: LAUREL, laurelOf: laurelOf, wormForecast: wormForecast, wormGrowth: wormGrowth, leaders: leaders, finestCard: finestCard, rentsAt: rentsAt, isRent: isRent, tenantBonus: tenantBonus, walled: walled,
+    OMENS: OMENS, OMEN_DECK: OMEN_DECK, STRIKE_PRICE: STRIKE_PRICE, STRIKE_WOUND: STRIKE_WOUND, LAUREL: LAUREL, laurelOf: laurelOf, wormForecast: wormForecast, wormGrowth: wormGrowth, leaders: leaders, finestCard: finestCard, rentsAt: rentsAt, rentOf: rentOf, RENT_MAX: RENT_MAX, isRent: isRent, tenantBonus: tenantBonus, walled: walled,
     COMMISSIONS: COMMISSIONS, COMM_IDS: COMM_IDS, commissionsOf: commissionsOf, commProgress: commProgress, commScore: commScore, openSeals: openSeals
   };
 })();

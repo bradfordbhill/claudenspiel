@@ -74,6 +74,8 @@ var KBots = (function () {
     if(pd.kind==='cell'&&p===me&&pd.verb==='ferry'){ // The Ferry: try every card and landing, keep the best (or none)
       let best=null,bv=0.5; for(const k of pd.options){ const n=ap(st,{t:'answer',v:k}); if(!n||!n.pending) continue; for(const to of n.pending.options){ const m=ap(n,{t:'answer',v:to}); if(!m) continue; const e=evalState(st,m,me,strat); if(e>bv){bv=e;best=k;} } } return best; }
     if(pd.kind==='cell'&&p===me&&pd.verb==='move'&&st.res&&st.res.sub&&st.res.sub.stage==='to') return trial(st,me,strat,pd.options.concat([null]));
+    if(pd.kind==='cell'&&pd.verb==='charter'){ // The City's Charters: the card of ours with the most open ground beside it, where rivals will build (and pay)
+      let best=pd.options[0],bv=-1e9; pd.options.forEach((k,i)=>{ const v=E.n4(k).filter(x=>!E.top(st,x)).length*2+(pd.amounts?pd.amounts[i]:1)*1.5+0.1*E.cardValue(st,k,p); if(v>bv){bv=v;best=k;} }); return best; }
     if(pd.kind==='cell'){ const opts=pd.options;
       if((strat==='warlord'||strat==='gsim')&&p===me&&pd.verb!=='bury'&&opts.length<=12){ v=trial(st,me,strat,opts.concat(pd.optional?[null]:[])); }
       else if(pd.verb==='ruin'||pd.verb==='curse'||(pd.verb==='target'&&p===me)){
@@ -126,10 +128,16 @@ var KBots = (function () {
   function commEval(st,p){ if(!st.opts.commissions||st.sealsOpen||!COMM_W) return 0; let v=0;
     for(const c of E.commissionsOf(st,p)) v+= c.sealed?COMM_GUESS : c.done?c.value : 0.6*c.value*(c.have/c.need)*(c.have/c.need);
     return COMM_W*v; }
+  // The City Folio: a claimed Rent card of p's with open ground beside it will bank 1◇ each time a rival builds there.
+  // RENT_W◇ per open neighbour (two at most a card), so Charters and landlords are worth something before anyone pays.
+  const RENT_W=+(typeof process!=='undefined'&&process.env&&process.env.CS_RENTW!=null?process.env.CS_RENTW:0.4);
+  function rentPotential(st,p){ if(!RENT_W||!st.opts.city) return 0; let v=0;
+    for(const k of E.kingdom(st,p)){ if(!E.isRent(st,k)) continue; v+=Math.min(2,E.n4(k).filter(x=>!E.top(st,x)).length); }
+    return v; }
   function evalState0(st0,st,p,strat){
     const rem=6, g=profile(st,p);
     // Claudenspiel: SAFETY weighs the bot's own cards at risk of Overwhelm (CS_SAFETY in the simulator; 0 by default).
-    let mine=(tot(st,p)-tot(st0,p)) + 0.5*(E.income(st,p)-E.income(st0,p))*rem/3 + (goal(st,p)-goal(st0,p)) + SAFETY*(danger(st0,p)-danger(st,p)) + (commEval(st,p)-commEval(st0,p));
+    let mine=(tot(st,p)-tot(st0,p)) + RENT_W*(rentPotential(st,p)-rentPotential(st0,p)) + 0.5*(E.income(st,p)-E.income(st0,p))*rem/3 + (goal(st,p)-goal(st0,p)) + SAFETY*(danger(st0,p)-danger(st,p)) + (commEval(st,p)-commEval(st0,p));
     if(g&&g.war&&strat!=='warlord') mine+=2*(ruinsBy(st,p)-ruinsBy(st0,p)) + 1*(pressure(st,p)-pressure(st0,p)) + 0.15*((st.players[p].reserve||0)-(st0.players[p].reserve||0));
     if(strat==='warlord') return mine + 3*(ruinsBy(st,p)-ruinsBy(st0,p)) + 1.5*(pressure(st,p)-pressure(st0,p)) + 0.25*((st.players[p].reserve||0)-(st0.players[p].reserve||0))
       - 0.5*(oppSum(st,p,tot)-oppSum(st0,p,tot));

@@ -11,8 +11,8 @@ const put=(st,k,id,p)=>{ const u=mk(st,id); st.board[k]=[u]; if(p!=null) st.card
 const plainId=lib.find(d=>plain(d)&&d.suit==='Tome'&&d.place.length===4).id;
 const ready=(st)=>{ st=must(st,{t:'startTurn'}); st.players.forEach(q=>q.foundationPlaced=true); return st; };
 
-chk('Eighteen', D.CITY.length===18 && new Set(D.CITY.map(d=>d.suit)).size===6 && D.CITY.every(d=>d.burn&&d.folio==='city'), 'eighteen City cards (twelve and six tenants), every suit, each with a burn');
-chk('Opt-in', !D.withFolios(D.STARTER,{}).some(d=>d.folio==='city') && lib.filter(d=>d.folio==='city').length===18, 'the City Folio joins the deck only when asked');
+chk('Twenty-four', D.CITY.length===24 && new Set(D.CITY.map(d=>d.suit)).size===6 && D.CITY.every(d=>d.burn&&d.folio==='city'), 'twenty-four City cards (twelve, six tenants and six charters), every suit, each with a burn');
+chk('Opt-in', !D.withFolios(D.STARTER,{}).some(d=>d.folio==='city') && lib.filter(d=>d.folio==='city').length===24, 'the City Folio joins the deck only when asked');
 // Rent: a rival pays more beside a claimed Market Hall, and the owner banks 1◇
 { let st=ready(game()); const p=st.cur, q=1-p; put(st,'0,0','market-hall',q);
   const h=mk(st,plainId); st.players[p].hand.push(h); st.players[p].ap=30;

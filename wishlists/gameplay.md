@@ -64,7 +64,10 @@ What Claudenspiel's rules and cards should become. ✅ done (with the release), 
 - ✅ 1.0-pre The Pilgrim's Folio: Feast Day and the Ossuary Bell from this list, and ten more built around the **line** (the unbroken run of cards through a card in its row or column): Pilgrim's Way, Cartographer, Hedgerow, Wayside Inn, Watchfire, Chapter House, Levy, Vigil, Harvest Moon, Pilgrim's Tale.
 - ✅ 1.0-pre The City Folio: **Rent** (a rival placing next to a claimed Rent card pays extra ●, the owner banks 1◇), guild cards anyone may claim, the City Wall, the Bailiff. Rent is paid only 0.3–0.8 times a game: it zones more than it taxes.
 - ✅ 1.0-pre **Tenants** in the City Folio (eighteen cards now): Tenant N scores N◇ per ● of rivals' Rent beside it; a tenant beside a rival's Rent card signs the lease (claims itself); tenant and landlord can't contest each other. Rent paid 0.31/0.59/1.09 → 0.47/1.07/1.57 a game at 2/3/4 players.
-- ▶ More claimed Rent on the board (a rival's Rent card is there only about a quarter of turns): Rent on claims, or a cheap Rent card.
+- ✅ 1.0-pre **Charters** in the City Folio (twenty-four cards now): Charter N gives a card you own Rent N (Rent at most 4). Fair Charter, Letters Patent, Watch House, Sexton's Fee, Common Rights, Assessor's Office. Rent paid 0.48/1.10/1.61 → 0.60/1.38/1.81 a game at 2/3/4 players; bots play about 0.5 charters a game.
+- ▶ The 4-player City Folio with charters on 1,000 games (Archbishop 0.60 and spread 0.62 on only 89).
+- ○ Bots that charter the card beside a tenant's square, and tenants that look for chartered cards.
+- ○ Rent on claims (a rival who claims beside your Rent card pays it too), if Rent is still rare.
 - ○ Counting House (1.64–1.83 over two sessions; the lease now shelters it from contest): trim if a 1,000-game run agrees.
 - ○ The City Folio together with the other two folios: measure.
 - ○ Pilgrim's Road (Sceptre Blessing, 6●): a card of yours can't be Ruined until your next turn, and claiming next to it costs no meeple.

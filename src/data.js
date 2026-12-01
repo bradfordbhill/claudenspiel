@@ -3775,7 +3775,7 @@ var KData = (function () {
   if (typeof process !== 'undefined' && process.env && process.env.RIVER_DROP) RIVER = RIVER.filter(function (d) { return process.env.RIVER_DROP.split(',').indexOf(d.id) < 0; });
   RIVER.forEach(function (d) { d.folio = 'river'; d.burn = RIVER_BURNS[d.id]; BURNS[d.id] = RIVER_BURNS[d.id]; });
   function withRiver(lib) { var have = {}; lib.forEach(function (d) { have[d.id] = 1; }); return lib.concat(RIVER.filter(function (d) { return !have[d.id]; })); }
-  // The City Folio (Claudenspiel 1.0): eighteen cards from the city at dawn, three a suit, opened by winning Act III. Its word
+  // The City Folio (Claudenspiel 1.0): twenty-four cards from the city at dawn, four a suit, opened by winning Act III. Its word
   // is *Rent*: a rival who places a card next to a Rent card pays that much ● more, and the Rent card's owner banks 1◇
   // (each of its owners, for a guild card). Unclaimed and Ruined cards collect nothing. So the city makes spaces that
   // cost: the best square on the board may be the one beside a rival's Market Hall, and you will pay to stand there.
@@ -3838,7 +3838,30 @@ var KData = (function () {
     c({ id: 'scriveners-lodging', name: 'Scriveners’ Lodging', suit: 'Tome', cost: 4, income: 1, mods: { tenant: 1 }, score: { kind: 'flat', n: 2 }, sees: { area: 'adjacent' },
       onPlay: [{ do: 'perGain', gain: 'draw', of: 'rentHere', n: 1, max: 2 }],
       text: 'Tenant 1: 1◇ per ● of rivals’ Rent next to it. Placed beside a rival’s Rent card, it claims itself. When placed, draw a card for each rival’s Rent card next to it (up to 2). 2◇.',
-      note: 'Clerks rent the attic over the counting house and copy out its leases by candlelight.' })
+      note: 'Clerks rent the attic over the counting house and copy out its leases by candlelight.' }),
+    // The charters (added 1 December 2026). A rival's claimed Rent card stood beside the square in only about a quarter of
+    // turns, so tenants had little to lease and Rent was rare. Charter N: a card you own gains Rent N (Rent never exceeds 4).
+    // Any card can become a landlord, cheaply, and the city fills with Rent for the tenants to find.
+    c({ id: 'fair-charter', name: 'Fair Charter', suit: 'Goblet', type: 'Action', cost: 3, copies: 2, onPlay: [{ do: 'charter', n: 1 }, { do: 'gainAP', n: 2 }],
+      text: 'Charter 1: a card you own gains Rent 1. Gain 2●.',
+      note: 'The king grants a fair on your green. Every stallholder pays, and the first day’s takings are yours.' }),
+    c({ id: 'letters-patent', name: 'Letters Patent', suit: 'Sceptre', type: 'Action', cost: 5, onPlay: [{ do: 'charter', n: 1, bonusSuit: 'Sceptre' }, { do: 'draw', n: 1 }],
+      text: 'Charter 1 a card you own, or Charter 2 if it is a Sceptre card. Draw a card.',
+      note: 'Sealed in green wax and read aloud on the steps. The crown’s own houses charge the crown’s own rates.' }),
+    c({ id: 'watch-house', name: 'Watch House', suit: 'Sword', cost: 5, income: 1, copies: 2, score: { kind: 'flat', n: 2 }, sees: { area: 'adjacent' },
+      onPlay: [{ do: 'charter', n: 1, area: 'adjacent' }],
+      text: 'When placed, Charter 1 a card you own next to it. 2◇.',
+      note: 'A lantern and two halberds at the corner. Whoever builds on the street pays for the watch.' }),
+    c({ id: 'sextons-fee', name: 'Sexton’s Fee', suit: 'Bone', type: 'Action', cost: 3, onPlay: [{ do: 'charter', perBuried: true, max: 3 }],
+      text: 'Charter a card you own: Rent 1 for each card buried under it (at least 1, up to 3).',
+      note: 'The dead lie under the floor, and the living pay to stand on it. The deeper the vault, the dearer the pew.' }),
+    c({ id: 'common-rights', name: 'Common Rights', suit: 'Leaf', type: 'Action', cost: 2, copies: 2, onPlay: [{ do: 'charter', n: 1, suit: 'Leaf' }, { do: 'draw', n: 1 }],
+      text: 'Charter 1 a Leaf card you own. Draw a card.',
+      note: 'Grazing on the common is free to the parish and a penny to everyone else.' }),
+    c({ id: 'assessors-office', name: 'Assessor’s Office', suit: 'Tome', cost: 6, income: 1, score: { kind: 'perRentOwned', n: 1, max: 5 },
+      onPlay: [{ do: 'charter', n: 1 }],
+      text: 'When placed, Charter 1 a card you own. 1◇ for each Rent card you own (up to 5◇).',
+      note: 'Every house in the city is written down here, and what it owes. The assessor’s own house owes nothing.' })
   ];
   var CITY_BURNS = {
     'market-hall': [{ k: 'coin', n: 4 }], 'tavern-row': [{ k: 'coin', n: 3 }],
@@ -3849,7 +3872,10 @@ var KData = (function () {
     'bell-tower': [{ k: 'draw', n: 2 }], 'notary': [{ k: 'draw', n: 2 }],
     'pie-stall': [{ k: 'coin', n: 2 }], 'journeymens-lodge': [{ k: 'cheap', n: 3 }, { k: 'coin', n: 1 }],
     'billet': [{ k: 'ward' }], 'almshouse': [{ k: 'bury' }],
-    'window-box': [{ k: 'coin', n: 2 }], 'scriveners-lodging': [{ k: 'draw', n: 1 }]
+    'window-box': [{ k: 'coin', n: 2 }], 'scriveners-lodging': [{ k: 'draw', n: 1 }],
+    'fair-charter': [{ k: 'coin', n: 2 }], 'letters-patent': [{ k: 'bank', n: 1 }],
+    'watch-house': [{ k: 'ward' }], 'sextons-fee': [{ k: 'bury' }],
+    'common-rights': [{ k: 'draw', n: 1 }], 'assessors-office': [{ k: 'draw', n: 2 }]
   };
   if (typeof process !== 'undefined' && process.env && process.env.CITY_DROP) CITY = CITY.filter(function (d) { return process.env.CITY_DROP.split(',').indexOf(d.id) < 0; });
   CITY.forEach(function (d) { d.folio = 'city'; d.burn = CITY_BURNS[d.id]; BURNS[d.id] = CITY_BURNS[d.id]; });
